@@ -1,0 +1,81 @@
+<div class="dialog-backdrop" (click)="onBackdropClick($event)">
+  <div class="dialog-container" role="dialog" aria-modal="true" [attr.aria-labelledby]="'dialog-title-' + program.id">
+    <!-- Header -->
+    <div class="dialog-header">
+      <div class="dialog-header__badge-row">
+        <span class="dialog-badge">{{ program.category.replace('_', ' ') }}</span>
+        <span class="dialog-duration">{{ program.durationInWeeks }} Weeks Intensive</span>
+      </div>
+      <h2 [id]="'dialog-title-' + program.id" class="dialog-title">{{ program.title }}</h2>
+      <button class="dialog-close-btn" (click)="onClose()" aria-label="Close dialog">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Body -->
+    <div class="dialog-body">
+      <!-- Overview -->
+      <section class="dialog-section">
+        <h3 class="section-title">Program Overview</h3>
+        <p class="section-text">{{ program.description }}</p>
+      </section>
+
+      <!-- Key Deliverables -->
+      <section class="dialog-section" *ngIf="parsedDeliverables.length > 0">
+        <h3 class="section-title">What You Will Receive</h3>
+        <ul class="deliverables-list">
+          <li *ngFor="let item of parsedDeliverables">
+            <svg class="check-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="20 6 9 17 4 12"></polyline>
+            </svg>
+            <span>{{ item }}</span>
+          </li>
+        </ul>
+      </section>
+
+      <!-- FAQs -->
+      <section class="dialog-section" *ngIf="parsedFaqs.length > 0">
+        <h3 class="section-title">Frequently Asked Questions</h3>
+        <div class="faq-accordion">
+          <div class="faq-item" *ngFor="let faq of parsedFaqs">
+            <div class="faq-question">{{ faq.question }}</div>
+            <div class="faq-answer">{{ faq.answer }}</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Terms & Refund Policy Note -->
+      <div class="policy-note">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10"></circle>
+          <line x1="12" y1="8" x2="12" y2="12"></line>
+          <line x1="12" y1="16" x2="12.01" y2="16"></line>
+        </svg>
+        <span>100% satisfaction guarantee. 7-day refund policy from the date of the first mentorship session.</span>
+      </div>
+    </div>
+
+    <!-- Footer Actions -->
+    <div class="dialog-footer">
+      <div class="footer-price">
+        <span class="price-label">Total Investment</span>
+        <span class="price-value">{{ formattedPrice }}</span>
+      </div>
+      <div class="footer-actions">
+        <a [routerLink]="['/programs', program.id]" (click)="onClose()" class="btn btn-outline btn-sm">
+          View Full Page
+        </a>
+        <button class="btn btn-secondary" (click)="onClose()">
+          Request Counselling
+        </button>
+        <button class="btn btn-primary" (click)="onClose()">
+          Enroll Now
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+

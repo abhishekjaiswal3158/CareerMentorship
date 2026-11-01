@@ -1,0 +1,32 @@
+<div class="program-card">
+  <div class="program-card__badge-row">
+    <span class="program-card__category" [class]="'cat-' + program.category.toLowerCase().replace('_', '-')">
+      {{ program.category.replace('_', ' ') }}
+    </span>
+    <span class="program-card__duration">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="10"></circle>
+        <polyline points="12 6 12 12 16 14"></polyline>
+      </svg>
+      {{ durationLabel }}
+    </span>
+  </div>
+
+  <h3 class="program-card__title">{{ program.title }}</h3>
+  <p class="program-card__desc">{{ truncatedDescription }}</p>
+
+  <div class="program-card__footer">
+    <div class="program-card__price-box">
+      <span class="program-card__price-label">Fee</span>
+      <span class="program-card__price">{{ formattedPrice }}</span>
+    </div>
+    <button class="btn btn-primary btn-sm program-card__btn" (click)="onViewDetails()">
+      View Details
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="5" y1="12" x2="19" y2="12"></line>
+        <polyline points="12 5 19 12 12 19"></polyline>
+      </svg>
+    </button>
+  </div>
+</div>
+

@@ -1,0 +1,266 @@
+import { Component, OnInit } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { Router, RouterLink } from '@angular/router';
+import { FormsModule } from '@angular/forms';
+import { ProgramService } from '../../core/services/program.service';
+import { ResumeAssessmentService } from '../../core/services/resume-assessment.service';
+import { Program } from '../../core/models/program.model';
+import { ProgramCardComponent } from './components/program-card/program-card.component';
+import { ProgramDetailDialogComponent } from './components/program-detail-dialog/program-detail-dialog.component';
+import { FooterComponent } from '../../shared/components/footer/footer.component';
+
+@Component({
+  selector: 'app-home',
+  standalone: true,
+  imports: [
+    CommonModule,
+    RouterLink,
+    FormsModule,
+    ProgramCardComponent,
+    ProgramDetailDialogComponent,
+    FooterComponent
+  ],
+  templateUrl: './home.component.html',
+  styleUrl: './home.component.scss'
+})
+export class HomeComponent implements OnInit {
+  programs: Program[] = [];
+  filteredPrograms: Program[] = [];
+  selectedCategory = 'ALL';
+  selectedProgram: Program | null = null;
+  isLoading = true;
+  errorMessage = '';
+
+  // Resume Checker state
+  targetRole = 'Full Stack Developer';
+  customJobDescription = '';
+  showCustomJd = false;
+  uploadedFileName = '';
+  selectedFile: File | null = null;
+  isDragging = false;
+  isAssessing = false;
+  assessmentError = '';
+
+  // FAQ accordion state
+  activeFaqIndex: number | null = 0;
+
+  readonly categories = [
+    { key: 'ALL', label: 'All Programs' },
+    { key: 'FIRST_IT_JOB', label: 'First IT Job' },
+    { key: 'JOB_SWITCH', label: 'Job Switch' },
+    { key: 'CAREER_GROWTH', label: 'Career Growth' }
+  ];
+
+  readonly faqs = [
+    {
+      q: 'How does the Resume Assessment work?',
+      a: 'Our AI assessment parses your resume, evaluates structure, keyword density, measurable accomplishments, and technical depth against current industry standards and target job descriptions to produce a clear, rubric-based score out of 100.'
+    },
+    {
+      q: 'Can I explore and browse programs without signing up?',
+      a: 'Yes, absolutely! You can browse all program curricula, mentors, pricing, deliverables, and FAQs freely without creating an account.'
+    },
+    {
+      q: 'What is the difference between counselling and direct enrollment?',
+      a: 'If you already know which track fits your career goals, you can enroll directly. If you want personalized advice from a career counsellor before enrolling, you can request a free 30-minute callback.'
+    },
+    {
+      q: 'Who are the mentors conducting the 1-on-1 sessions?',
+      a: 'Our mentors are working Senior Engineers, Tech Leads, and Engineering Managers from top tech companies and high-growth product startups with 6+ years of industry experience.'
+    },
+    {
+      q: 'What if I am not satisfied with the mentorship program?',
+      a: 'We offer a 100% money-back guarantee within 7 days of your first session if you feel the mentorship program is not the right fit for your career.'
+    }
+  ];
+
+  // Default fallback seed programs in case backend is starting or offline
+  private readonly fallbackPrograms: Program[] = [
+    {
+      id: 1,
+      title: 'First IT Job Accelerator',
+      category: 'FIRST_IT_JOB',
+      description: 'Master resume fundamentals, portfolio development, core data structures, algorithms, system design basics, and live mock interview practice to land your first IT engineering role.',
+      price: 4999,
+      currency: 'INR',
+      durationInWeeks: 8,
+      deliverables: JSON.stringify([
+        'Complete ATS-Optimized Resume Rewrite',
+        '2 Full-Stack Capstone Project Code Reviews',
+        '4 Live 1-on-1 Mock Interview Sessions',
+        'GitHub & LinkedIn Profile Makeover',
+        'Curated 500+ Top Tech Interview Questions Bank'
+      ]),
+      faqs: JSON.stringify([
+        { question: 'Is this suitable for non-CS graduates?', answer: 'Yes! We begin from foundational software engineering best practices and tailor the roadmap to your existing skills.' },
+        { question: 'Will I get recorded sessions?', answer: 'All 1-on-1 sessions are recorded and made available in your private dashboard.' }
+      ]),
+      directEnrollmentEnabled: true
+    },
+    {
+      id: 2,
+      title: 'Job Switch & Transition Masterclass',
+      category: 'JOB_SWITCH',
+      description: 'Designed for working software engineers looking to switch companies, transition from service to product companies, or target senior engineering roles with substantial compensation growth.',
+      price: 7999,
+      currency: 'INR',
+      durationInWeeks: 10,
+      deliverables: JSON.stringify([
+        'Target-Role Tailored Executive Resume',
+        'High-Level & Low-Level System Design Mentorship',
+        '6 Live Mock Technical & Behavioral Interviews',
+        'Salary Negotiation & Counter-Offer Strategy Call',
+        'Direct Referrals to Hiring Managers at Product Companies'
+      ]),
+      faqs: JSON.stringify([
+        { question: 'Can I schedule sessions on weekends?', answer: 'Yes, sessions are flexibly scheduled according to your working hours.' },
+        { question: 'How is mentor matching done?', answer: 'We match you with a mentor currently working in your target tier of companies.' }
+      ]),
+      directEnrollmentEnabled: true
+    },
+    {
+      id: 3,
+      title: 'Tech Leadership & Career Growth Executive Track',
+      category: 'CAREER_GROWTH',
+      description: 'Advanced technical interview preparation, staff/principal engineer pathways, engineering management transition, and strategic communication for senior practitioners.',
+      price: 12999,
+      currency: 'INR',
+      durationInWeeks: 12,
+      deliverables: JSON.stringify([
+        'Executive Biography & Thought Leadership Strategy',
+        'Large-scale Distributed Systems Architecture Review',
+        '8 Comprehensive Executive Mock Interviews & Debriefs',
+        'Continuous Async Mentor Support via Dedicated Channel',
+        'Customized 1-Year Career Progression Blueprint'
+      ]),
+      faqs: JSON.stringify([
+        { question: 'Who is the ideal candidate for this track?', answer: 'Senior Engineers, Tech Leads, and Engineering Managers with 5+ years of experience.' },
+        { question: 'Are payment installments available?', answer: 'Yes, EMI and split payment options are available upon checkout.' }
+      ]),
+      directEnrollmentEnabled: true
+    }
+  ];
+
+  constructor(
+    private programService: ProgramService,
+    private resumeAssessmentService: ResumeAssessmentService,
+    private router: Router
+  ) {}
+
+  ngOnInit(): void {
+    this.fetchPrograms();
+  }
+
+  fetchPrograms(): void {
+    this.isLoading = true;
+    this.errorMessage = '';
+    this.programService.getAllPrograms().subscribe({
+      next: (data) => {
+        if (data && data.length > 0) {
+          this.programs = data;
+        } else {
+          this.programs = this.fallbackPrograms;
+        }
+        this.filterPrograms();
+        this.isLoading = false;
+      },
+      error: (err) => {
+        console.warn('API fetch failed, utilizing fallback data for presentation:', err);
+        this.programs = this.fallbackPrograms;
+        this.filterPrograms();
+        this.isLoading = false;
+      }
+    });
+  }
+
+  selectCategory(categoryKey: string): void {
+    this.selectedCategory = categoryKey;
+    this.filterPrograms();
+  }
+
+  filterPrograms(): void {
+    if (this.selectedCategory === 'ALL') {
+      this.filteredPrograms = [...this.programs];
+    } else {
+      this.filteredPrograms = this.programs.filter(
+        p => p.category.toUpperCase() === this.selectedCategory.toUpperCase()
+      );
+    }
+  }
+
+  openProgramDetail(program: Program): void {
+    this.selectedProgram = program;
+  }
+
+  closeProgramDetail(): void {
+    this.selectedProgram = null;
+  }
+
+  toggleFaq(index: number): void {
+    this.activeFaqIndex = this.activeFaqIndex === index ? null : index;
+  }
+
+  onFileSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    if (input.files && input.files.length > 0) {
+      this.selectedFile = input.files[0];
+      this.uploadedFileName = this.selectedFile.name;
+      this.assessmentError = '';
+    }
+  }
+
+  onDragOver(event: DragEvent): void {
+    event.preventDefault();
+    this.isDragging = true;
+  }
+
+  onDragLeave(event: DragEvent): void {
+    event.preventDefault();
+    this.isDragging = false;
+  }
+
+  onDrop(event: DragEvent): void {
+    event.preventDefault();
+    this.isDragging = false;
+    if (event.dataTransfer?.files && event.dataTransfer.files.length > 0) {
+      this.selectedFile = event.dataTransfer.files[0];
+      this.uploadedFileName = this.selectedFile.name;
+      this.assessmentError = '';
+    }
+  }
+
+  analyzeResume(): void {
+    if (!this.selectedFile) {
+      this.assessmentError = 'Please upload a PDF or DOCX resume to analyze.';
+      return;
+    }
+
+    this.isAssessing = true;
+    this.assessmentError = '';
+
+    this.resumeAssessmentService.submitAssessment(
+      this.selectedFile,
+      this.targetRole,
+      this.customJobDescription
+    ).subscribe({
+      next: (result) => {
+        this.isAssessing = false;
+        if (result && result.id) {
+          this.router.navigate(['/assessments', result.id]);
+        }
+      },
+      error: (err) => {
+        this.isAssessing = false;
+        console.error('Resume assessment failed:', err);
+        if (err.error && err.error.message) {
+          this.assessmentError = err.error.message;
+        } else if (err.status === 422) {
+          this.assessmentError = 'Scanned or unreadable document detected. Please upload a standard text-based PDF or DOCX file.';
+        } else {
+          this.assessmentError = 'An error occurred while analyzing the resume. Please check your connection and try again.';
+        }
+      }
+    });
+  }
+}
+

@@ -1,0 +1,128 @@
+<div class="page-wrapper">
+  <!-- Breadcrumb -->
+  <div class="breadcrumb-container">
+    <div class="container">
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <ol>
+          <li><a routerLink="/">Home</a></li>
+          <li class="separator">/</li>
+          <li><a routerLink="/" fragment="programs">Programs</a></li>
+          <li class="separator">/</li>
+          <li class="current" aria-current="page">{{ program?.title || 'Program Details' }}</li>
+        </ol>
+      </nav>
+    </div>
+  </div>
+
+  <main class="container page-content">
+    <!-- Loading State -->
+    <div class="state-card" *ngIf="isLoading">
+      <div class="spinner"></div>
+      <p>Loading program details...</p>
+    </div>
+
+    <!-- Error State -->
+    <div class="state-card error" *ngIf="!isLoading && errorMessage">
+      <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="10"></circle>
+        <line x1="12" y1="8" x2="12" y2="12"></line>
+        <line x1="12" y1="16" x2="12.01" y2="16"></line>
+      </svg>
+      <h2>Program Not Found</h2>
+      <p>{{ errorMessage }}</p>
+      <a routerLink="/" class="btn btn-primary">Return to Homepage</a>
+    </div>
+
+    <!-- Program Content -->
+    <div class="program-layout" *ngIf="!isLoading && program">
+      <!-- Main Details Column -->
+      <div class="program-main">
+        <div class="program-header">
+          <div class="badges">
+            <span class="category-badge">{{ program.category.replace('_', ' ') }}</span>
+            <span class="duration-badge">{{ program.durationInWeeks }} Weeks Full Track</span>
+          </div>
+          <h1 class="program-title">{{ program.title }}</h1>
+        </div>
+
+        <section class="content-section">
+          <h2>About This Mentorship Program</h2>
+          <p class="description">{{ program.description }}</p>
+        </section>
+
+        <section class="content-section" *ngIf="parsedDeliverables.length > 0">
+          <h2>Key Deliverables & Outcomes</h2>
+          <div class="deliverables-grid">
+            <div class="deliverable-item" *ngFor="let item of parsedDeliverables">
+              <span class="icon">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+              </span>
+              <span class="text">{{ item }}</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="content-section" *ngIf="parsedFaqs.length > 0">
+          <h2>Frequently Asked Questions</h2>
+          <div class="faqs-list">
+            <div class="faq-card" *ngFor="let faq of parsedFaqs">
+              <h3 class="faq-q">{{ faq.question }}</h3>
+              <p class="faq-a">{{ faq.answer }}</p>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Sticky Sidebar -->
+      <aside class="program-sidebar">
+        <div class="pricing-card">
+          <div class="price-header">
+            <span class="label">Total Program Fee</span>
+            <span class="price">{{ formattedPrice }}</span>
+            <span class="subtext">Transparent one-time fee • No hidden charges</span>
+          </div>
+
+          <div class="highlights">
+            <div class="highlight-item">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="10"></circle>
+                <polyline points="12 6 12 12 16 14"></polyline>
+              </svg>
+              <span>{{ program.durationInWeeks }} Weeks Guided Mentorship</span>
+            </div>
+            <div class="highlight-item">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                <circle cx="12" cy="7" r="4"></circle>
+              </svg>
+              <span>1-on-1 Sessions with Senior Tech Mentors</span>
+            </div>
+            <div class="highlight-item">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                <polyline points="14 2 14 8 20 8"></polyline>
+                <line x1="16" y1="13" x2="8" y2="13"></line>
+                <line x1="16" y1="17" x2="8" y2="17"></line>
+              </svg>
+              <span>Full Resume Re-write & ATS Optimization</span>
+            </div>
+          </div>
+
+          <div class="cta-actions">
+            <button class="btn btn-primary btn-block">Enroll Now</button>
+            <button class="btn btn-outline btn-block">Request Free Counselling Call</button>
+          </div>
+
+          <p class="money-back">
+            🛡️ 7-Day Money Back Guarantee if you are not fully satisfied with your first session.
+          </p>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <app-footer></app-footer>
+</div>
+

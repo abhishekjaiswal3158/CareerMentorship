@@ -1,0 +1,46 @@
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+Icon
+
+# Thumbnails
+._*
+
+# Files that might contain sensitive information
+*.env
+*.env.local
+
+# Backend (Maven & Java)
+backend/target/
+backend/build/
+backend/*.log
+backend/.mvn/wrapper/maven-wrapper.jar
+backend/target
+*.class
+
+# Frontend (Node & Angular)
+frontend/node_modules/
+frontend/dist/
+frontend/.angular/
+frontend/.angular/cache
+frontend/*.log
+frontend/npm-debug.log*
+frontend/yarn-debug.log*
+frontend/yarn-error.log*
+
+# IDE & Editor Files
+.idea/
+.vscode/
+*.iml
+*.iws
+*.ipr
+*.swp
+*.swo
+*~
+.project
+.classpath
+.settings/
+.factorypath
+.springBeans
+.sts4-cache

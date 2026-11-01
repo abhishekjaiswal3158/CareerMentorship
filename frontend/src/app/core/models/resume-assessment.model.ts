@@ -1,0 +1,44 @@
+import { Program } from './program.model';
+
+export interface CategoryScore {
+  categoryName: string;
+  score: number;
+  maxScore: number;
+  percentage: number;
+  status: 'STRONG' | 'AVERAGE' | 'NEEDS_IMPROVEMENT';
+  feedback: string;
+}
+
+export interface BulletRewrite {
+  original: string;
+  improved: string;
+  explanation: string;
+}
+
+export interface ResumeFeedback {
+  strengths: string[];
+  gaps: string[];
+  prioritizedSuggestions: string[];
+  matchedKeywords: string[];
+  missingKeywords: string[];
+  wordCount: number;
+  estimatedYearsExperience: number;
+  thresholdGuidance: string;
+  rubricDisclaimer: string;
+  bulletRewrites?: BulletRewrite[];
+  aiPowered?: boolean;
+  aiProvider?: string;
+}
+
+export interface ResumeAssessment {
+  id: number;
+  fileName: string;
+  targetRole: string;
+  overallScore: number;
+  passing: boolean;
+  categoryScores: CategoryScore[];
+  feedback: ResumeFeedback;
+  recommendedProgram?: Partial<Program>;
+  createdAt: string;
+}
+
