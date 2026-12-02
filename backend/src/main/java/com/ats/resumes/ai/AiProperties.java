@@ -4,15 +4,29 @@ import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 
+import java.util.ArrayList;
+import java.util.List;
+
 @Component
 @ConfigurationProperties(prefix = "app.ai")
 @Data
 public class AiProperties {
     private boolean enabled = true;
-    private String provider = "AUTO"; // GEMINI, OPENAI, OLLAMA, AUTO
+    private String provider = "GEMINI"; // GEMINI, OPENAI, OLLAMA, AUTO
     private String apiKey = "";
-    private String model = "gemini-1.5-flash";
+    private String model = "gemini-3.8-flash";
+    private List<String> fallbackModels = new ArrayList<>();
     private String baseUrl = "";
-    private int timeoutMs = 7000;
-}
+    private int timeoutMs = 25000;
+    private int maxOutputTokens = 4096;
+    private int maxRetries = 2;
+    private long retryDelayMs = 800;
 
+    // Local Ollama configuration
+    private String ollamaModel = "llama3.1:latest";
+    private String ollamaBaseUrl = "http://localhost:11434";
+    private int ollamaTimeoutMs = 90000;
+
+    // Debug logging for LLM inputs/outputs (keep false in production per privacy policy)
+    private boolean logPrompts = false;
+}

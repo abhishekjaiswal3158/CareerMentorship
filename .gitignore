@@ -8,8 +8,11 @@ Icon
 ._*
 
 # Files that might contain sensitive information
+.env
 *.env
+.env.*
 *.env.local
+!.env.example
 
 # Backend (Maven & Java)
 backend/target/
@@ -44,3 +47,4 @@ frontend/yarn-error.log*
 .factorypath
 .springBeans
 .sts4-cache
+

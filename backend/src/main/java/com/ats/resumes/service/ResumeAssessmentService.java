@@ -4,7 +4,12 @@ import com.ats.common.exception.ResourceNotFoundException;
 import com.ats.programs.dto.ProgramSummaryDto;
 import com.ats.programs.entity.Program;
 import com.ats.programs.repository.ProgramRepository;
+import com.ats.resumes.ai.AiProperties;
+import com.ats.resumes.ai.LlmClientService;
+import com.ats.resumes.ai.LlmResumeAssessmentService;
 import com.ats.resumes.ai.ResumeRewriteService;
+import com.ats.resumes.dto.AiStatusDto;
+import com.ats.resumes.dto.CategoryScoreDto;
 import com.ats.resumes.dto.ResumeAssessmentResponseDto;
 import com.ats.resumes.dto.ResumeFeedbackDto;
 import com.ats.resumes.entity.ResumeAssessment;
@@ -19,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
+import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -31,13 +37,25 @@ public class ResumeAssessmentService {
     private final ResumeAssessmentRepository assessmentRepository;
     private final ProgramRepository programRepository;
     private final ResumeRewriteService rewriteService;
+    private final LlmResumeAssessmentService llmAssessmentService;
+    private final LlmClientService llmClientService;
+    private final AiProperties aiProperties;
     private final ObjectMapper objectMapper;
+
+    public AiStatusDto getAiStatus() {
+        return AiStatusDto.builder()
+            .aiEnabled(aiProperties.isEnabled())
+            .aiConfigured(llmClientService.isConfigured())
+            .provider(llmClientService.resolveProvider())
+            .model(llmClientService.getActiveModel())
+            .build();
+    }
 
     @Transactional
     public ResumeAssessmentResponseDto assessResume(MultipartFile file, String targetRole, String customJobDescription) {
-        if (targetRole == null || targetRole.isBlank()) {
-            targetRole = "Full Stack Developer";
-        }
+        final String effectiveRole = (targetRole == null || targetRole.isBlank())
+            ? "Full Stack Developer"
+            : targetRole;
 
         // 1. Extract and validate text
         String extractedText = parserService.extractText(file);
@@ -52,35 +70,34 @@ public class ResumeAssessmentService {
             .build();
         resumeFile = fileRepository.save(resumeFile);
 
-        // 3. Evaluate scoring rubric (Tier 1 Heuristics)
-        ResumeScoringService.ScoringResult result = scoringService.evaluate(extractedText, targetRole, customJobDescription);
+        // 3. Evaluate Tier 1 deterministic scoring rubric
+        ResumeScoringService.ScoringResult tier1Result = scoringService.evaluate(extractedText, effectiveRole, customJobDescription);
 
-        // 3.1. Hybrid AI Tier 2: Generate Personalized Bullet Point Makeovers
-        try {
-            com.ats.resumes.ai.ResumeRewriteService.RewriteResult rewriteResult = rewriteService.generateMakeovers(extractedText, targetRole, customJobDescription);
-            result.feedback().setBulletRewrites(rewriteResult.rewrites());
-            result.feedback().setAiPowered(rewriteResult.aiPowered());
-            result.feedback().setAiProvider(rewriteResult.aiProvider());
-        } catch (Exception e) {
-            log.warn("Failed to generate rewrites: {}", e.getMessage());
+        // 3.1. Evaluate Tier 2 Full Hybrid LLM Assessment (Google Gemini)
+        LlmResumeAssessmentService.AssessmentOutcome llmOutcome = llmAssessmentService
+            .enhanceAssessmentWithOutcome(extractedText, effectiveRole, customJobDescription, tier1Result);
+        ResumeScoringService.ScoringResult finalResult = llmOutcome.result()
+            .orElseGet(() -> buildHeuristicFallbackResult(
+                extractedText, effectiveRole, customJobDescription, tier1Result, llmOutcome.aiNotice()));
+
+        // Ensure bullet rewrites are always present
+        if (finalResult.feedback().getBulletRewrites() == null || finalResult.feedback().getBulletRewrites().isEmpty()) {
+            ResumeRewriteService.RewriteResult fallbackRewrites = rewriteService.generateRuleBasedFallback(extractedText, effectiveRole);
+            finalResult.feedback().setBulletRewrites(fallbackRewrites.rewrites());
+        }
+
+        // Ensure categoryScores snapshot is stored for faithful GET retrieval
+        if (finalResult.feedback().getCategoryScoresSnapshot() == null || finalResult.feedback().getCategoryScoresSnapshot().isEmpty()) {
+            finalResult.feedback().setCategoryScoresSnapshot(finalResult.categoryScores());
         }
 
         // 4. Find matching recommended program
-        Program recommendedProgram = null;
-        List<Program> matchingPrograms = programRepository.findByPublishedTrueAndCategory(result.recommendedProgramCategory());
-        if (!matchingPrograms.isEmpty()) {
-            recommendedProgram = matchingPrograms.get(0);
-        } else {
-            List<Program> allPublished = programRepository.findByPublishedTrue();
-            if (!allPublished.isEmpty()) {
-                recommendedProgram = allPublished.get(0);
-            }
-        }
+        Program recommendedProgram = resolveRecommendedProgram(finalResult.recommendedProgramCategory());
 
         // 5. Save Assessment
         String feedbackJson;
         try {
-            feedbackJson = objectMapper.writeValueAsString(result.feedback());
+            feedbackJson = objectMapper.writeValueAsString(finalResult.feedback());
         } catch (Exception e) {
             log.error("Failed to serialize feedback to JSON", e);
             feedbackJson = "{}";
@@ -88,21 +105,21 @@ public class ResumeAssessmentService {
 
         ResumeAssessment assessment = ResumeAssessment.builder()
             .resumeFile(resumeFile)
-            .targetRole(targetRole)
+            .targetRole(effectiveRole)
             .jobDescription(customJobDescription)
-            .overallScore(result.overallScore())
-            .structureScore(result.structureScore())
-            .skillsScore(result.skillsScore())
-            .experienceScore(result.experienceScore())
-            .projectsScore(result.projectsScore())
-            .alignmentScore(result.alignmentScore())
-            .completenessScore(result.completenessScore())
+            .overallScore(finalResult.overallScore())
+            .structureScore(finalResult.structureScore())
+            .skillsScore(finalResult.skillsScore())
+            .experienceScore(finalResult.experienceScore())
+            .projectsScore(finalResult.projectsScore())
+            .alignmentScore(finalResult.alignmentScore())
+            .completenessScore(finalResult.completenessScore())
             .feedbackJson(feedbackJson)
             .recommendedProgram(recommendedProgram)
             .build();
         assessment = assessmentRepository.save(assessment);
 
-        return toDto(assessment, result.feedback(), result.categoryScores(), recommendedProgram);
+        return toDto(assessment, finalResult.feedback(), finalResult.categoryScores(), recommendedProgram);
     }
 
     @Transactional(readOnly = true)
@@ -118,19 +135,65 @@ public class ResumeAssessmentService {
             feedback = new ResumeFeedbackDto();
         }
 
-        // Recompute category breakdown for representation
-        ResumeScoringService.ScoringResult recomputed = scoringService.evaluate(
-            assessment.getResumeFile().getTextContent(),
-            assessment.getTargetRole(),
-            assessment.getJobDescription()
+        List<CategoryScoreDto> categoryScores = feedback.getCategoryScoresSnapshot();
+        if (categoryScores == null || categoryScores.isEmpty()) {
+            categoryScores = scoringService.evaluate(
+                assessment.getResumeFile().getTextContent(),
+                assessment.getTargetRole(),
+                assessment.getJobDescription()
+            ).categoryScores();
+        }
+
+        return toDto(assessment, feedback, categoryScores, assessment.getRecommendedProgram());
+    }
+
+    private ResumeScoringService.ScoringResult buildHeuristicFallbackResult(
+            String extractedText,
+            String targetRole,
+            String customJobDescription,
+            ResumeScoringService.ScoringResult tier1Result,
+            String aiNotice) {
+
+        ResumeFeedbackDto fb = tier1Result.feedback();
+        fb.setExecutiveSummary(
+            String.format("Your resume scored %d/100 for %s using our deterministic ATS rubric (%d words, %d matched core keywords). %s",
+                tier1Result.overallScore(),
+                targetRole,
+                fb.getWordCount(),
+                fb.getMatchedKeywords().size(),
+                tier1Result.overallScore() >= 75
+                    ? "Your fundamentals are solid and ready for targeted refinements."
+                    : "Addressing the missing keywords and quantifiable impact bullets below will significantly boost recruiter shortlisting.")
+        );
+        fb.setRoleFitSummary(
+            (customJobDescription != null && !customJobDescription.isBlank())
+                ? "Evaluated using keyword overlap against your custom Job Description and " + targetRole + " rubric."
+                : "Evaluated against the standard industry skill profile for " + targetRole + "."
         );
 
-        return toDto(assessment, feedback, recomputed.categoryScores(), assessment.getRecommendedProgram());
+        ResumeRewriteService.RewriteResult fallbackRewrites = rewriteService.generateRuleBasedFallback(extractedText, targetRole);
+        fb.setBulletRewrites(fallbackRewrites.rewrites());
+        fb.setAiPowered(false);
+        fb.setAiProvider(fallbackRewrites.aiProvider());
+        fb.setAiModel("heuristic-v1");
+        fb.setAiNotice(aiNotice);
+        fb.setCategoryScoresSnapshot(tier1Result.categoryScores());
+
+        return tier1Result;
+    }
+
+    private Program resolveRecommendedProgram(String category) {
+        List<Program> matchingPrograms = programRepository.findByPublishedTrueAndCategory(category);
+        if (!matchingPrograms.isEmpty()) {
+            return matchingPrograms.get(0);
+        }
+        List<Program> allPublished = programRepository.findByPublishedTrue();
+        return allPublished.isEmpty() ? null : allPublished.get(0);
     }
 
     private ResumeAssessmentResponseDto toDto(ResumeAssessment assessment,
                                               ResumeFeedbackDto feedback,
-                                              List<com.ats.resumes.dto.CategoryScoreDto> categoryScores,
+                                              List<CategoryScoreDto> categoryScores,
                                               Program recommendedProgram) {
         ProgramSummaryDto programDto = null;
         if (recommendedProgram != null) {
@@ -159,4 +222,3 @@ public class ResumeAssessmentService {
             .build();
     }
 }
-

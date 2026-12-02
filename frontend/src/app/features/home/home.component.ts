@@ -5,6 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { ProgramService } from '../../core/services/program.service';
 import { ResumeAssessmentService } from '../../core/services/resume-assessment.service';
 import { Program } from '../../core/models/program.model';
+import { AiStatus } from '../../core/models/resume-assessment.model';
 import { ProgramCardComponent } from './components/program-card/program-card.component';
 import { ProgramDetailDialogComponent } from './components/program-detail-dialog/program-detail-dialog.component';
 import { FooterComponent } from '../../shared/components/footer/footer.component';
@@ -40,6 +41,7 @@ export class HomeComponent implements OnInit {
   isDragging = false;
   isAssessing = false;
   assessmentError = '';
+  aiStatus: AiStatus | null = null;
 
   // FAQ accordion state
   activeFaqIndex: number | null = 0;
@@ -149,6 +151,18 @@ export class HomeComponent implements OnInit {
 
   ngOnInit(): void {
     this.fetchPrograms();
+    this.fetchAiStatus();
+  }
+
+  fetchAiStatus(): void {
+    this.resumeAssessmentService.getAiStatus().subscribe({
+      next: (status) => {
+        this.aiStatus = status;
+      },
+      error: () => {
+        this.aiStatus = null;
+      }
+    });
   }
 
   fetchPrograms(): void {

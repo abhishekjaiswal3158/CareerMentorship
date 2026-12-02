@@ -16,6 +16,8 @@ export interface BulletRewrite {
 }
 
 export interface ResumeFeedback {
+  executiveSummary?: string;
+  roleFitSummary?: string;
   strengths: string[];
   gaps: string[];
   prioritizedSuggestions: string[];
@@ -28,6 +30,8 @@ export interface ResumeFeedback {
   bulletRewrites?: BulletRewrite[];
   aiPowered?: boolean;
   aiProvider?: string;
+  aiModel?: string;
+  aiNotice?: string;
 }
 
 export interface ResumeAssessment {
@@ -42,3 +46,9 @@ export interface ResumeAssessment {
   createdAt: string;
 }
 
+export interface AiStatus {
+  aiEnabled: boolean;
+  aiConfigured: boolean;
+  provider: string;
+  model: string;
+}

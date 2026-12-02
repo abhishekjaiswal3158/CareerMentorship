@@ -46,6 +46,19 @@ public class ResumeRewriteService {
         return new RewriteResult(ruleRewrites, false, "Heuristic Rule-Engine (Zero-latency fallback)");
     }
 
+    public RewriteResult generateRuleBasedFallback(String resumeText, String targetRole) {
+        List<String> weakBullets = extractWeakBullets(resumeText);
+        if (weakBullets.isEmpty()) {
+            weakBullets = List.of(
+                "Responsible for writing backend code and bug fixing.",
+                "Worked on frontend components using modern JavaScript frameworks.",
+                "Helped with deployment and testing features in production."
+            );
+        }
+        List<BulletRewriteDto> ruleRewrites = generateRuleBasedRewrites(weakBullets, targetRole);
+        return new RewriteResult(ruleRewrites, false, "Heuristic Rule-Engine (Zero-latency fallback)");
+    }
+
     private Optional<List<BulletRewriteDto>> callLlmForRewrites(List<String> weakBullets, String targetRole, String customJd) {
         String systemPrompt = """
             You are an elite Tech Career Coach and ATS optimization expert.

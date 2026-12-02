@@ -5,6 +5,11 @@ spring:
   application:
     name: career-mentorship-platform
 
+  config:
+    import:
+      - optional:file:.env[.properties]
+      - optional:file:backend/.env[.properties]
+
   datasource:
     url: jdbc:postgresql://localhost:5432/ats_db
     username: ats_user
@@ -33,11 +38,19 @@ spring:
 app:
   ai:
     enabled: ${AI_ENABLED:true}
-    provider: ${AI_PROVIDER:AUTO} # GEMINI, OPENAI, OLLAMA, AUTO
-    api-key: ${AI_API_KEY:}
-    model: ${AI_MODEL:gemini-1.5-flash}
+    provider: ${AI_PROVIDER:GEMINI} # GEMINI, OPENAI, OLLAMA, AUTO
+    api-key: ${GEMINI_API_KEY:${AI_API_KEY:}}
+    model: ${GEMINI_MODEL:${AI_MODEL:gemini-3.8-flash}}
+    fallback-models: ${GEMINI_FALLBACK_MODELS:}
     base-url: ${AI_BASE_URL:}
-    timeout-ms: 7000
+    timeout-ms: ${AI_TIMEOUT_MS:25000}
+    max-output-tokens: ${AI_MAX_TOKENS:4096}
+    max-retries: ${AI_MAX_RETRIES:2}
+    retry-delay-ms: ${AI_RETRY_DELAY_MS:800}
+    ollama-model: ${OLLAMA_MODEL:llama3.1:latest}
+    ollama-base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
+    ollama-timeout-ms: ${OLLAMA_TIMEOUT_MS:90000}
+    log-prompts: ${AI_LOG_PROMPTS:false}
 
 ---
 spring:

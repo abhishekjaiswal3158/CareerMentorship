@@ -3,7 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
-import { ResumeAssessment } from '../models/resume-assessment.model';
+import { AiStatus, ResumeAssessment } from '../models/resume-assessment.model';
 
 @Injectable({
   providedIn: 'root'
@@ -12,6 +12,12 @@ export class ResumeAssessmentService {
   private readonly apiUrl = `${environment.apiUrl}/api/v1/resume-assessments`;
 
   constructor(private http: HttpClient) {}
+
+  getAiStatus(): Observable<AiStatus> {
+    return this.http.get<any>(`${this.apiUrl}/ai-status`).pipe(
+      map(res => (res && res.data) ? res.data : res)
+    );
+  }
 
   submitAssessment(file: File, targetRole: string, jobDescription?: string): Observable<ResumeAssessment> {
     const formData = new FormData();
@@ -32,4 +38,3 @@ export class ResumeAssessmentService {
     );
   }
 }
-

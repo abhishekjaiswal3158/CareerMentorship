@@ -92,6 +92,15 @@
     <div class="container">
       <div class="section-header text-center">
         <span class="section-tag">Instant Resume Evaluation</span>
+        <div class="ai-status-pill" *ngIf="aiStatus" [class.live]="aiStatus.aiConfigured">
+          <span class="status-dot"></span>
+          <span *ngIf="aiStatus.aiConfigured">
+            Hybrid AI Active: {{ aiStatus.provider }} ({{ aiStatus.model }})
+          </span>
+          <span *ngIf="!aiStatus.aiConfigured">
+            Deterministic ATS Engine (Configure Ollama or GEMINI_API_KEY to enable Live AI)
+          </span>
+        </div>
         <h2 class="section-title">See How Your Resume Scores with Tech Recruiters</h2>
         <p class="section-subtitle">
           Upload your resume in PDF or DOCX format for comprehensive ATS parsing, keyword analysis, and personalized improvement guidance.

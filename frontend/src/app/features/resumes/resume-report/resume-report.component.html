@@ -88,6 +88,23 @@
         </div>
       </section>
 
+      <!-- AI Executive Summary & Role Fit Analysis -->
+      <section class="section-card ai-summary-card" *ngIf="assessment.feedback.executiveSummary">
+        <div class="ai-summary-header">
+          <h2 class="card-heading">Executive Assessment Summary</h2>
+          <span class="engine-chip" [class.ai-live]="assessment.feedback.aiPowered">
+            {{ assessment.feedback.aiPowered ? ('✨ ' + assessment.feedback.aiProvider + ' • ' + (assessment.feedback.aiModel || 'gemini-3.8-flash')) : '⚙️ Heuristic ATS Engine' }}
+          </span>
+        </div>
+        <p class="summary-paragraph">{{ assessment.feedback.executiveSummary }}</p>
+        <div class="role-fit-box" *ngIf="assessment.feedback.roleFitSummary">
+          <strong>Target Role & JD Fit:</strong> {{ assessment.feedback.roleFitSummary }}
+        </div>
+        <div class="ai-notice-box" *ngIf="assessment.feedback.aiNotice && !assessment.feedback.aiPowered">
+          <strong>AI Status Notice:</strong> {{ assessment.feedback.aiNotice }}
+        </div>
+      </section>
+
       <!-- Rubric Category Breakdown (6 Dimensions) -->
       <section class="section-card">
         <h2 class="card-heading">6-Dimension ATS Rubric Breakdown</h2>
