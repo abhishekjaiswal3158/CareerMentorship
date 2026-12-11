@@ -1,14 +1,20 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, AfterViewChecked, ViewChild, ElementRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { ProgramService } from '../../core/services/program.service';
 import { ResumeAssessmentService } from '../../core/services/resume-assessment.service';
+import { ChatbotService } from '../../core/services/chatbot.service';
 import { Program } from '../../core/models/program.model';
 import { AiStatus } from '../../core/models/resume-assessment.model';
 import { ProgramCardComponent } from './components/program-card/program-card.component';
 import { ProgramDetailDialogComponent } from './components/program-detail-dialog/program-detail-dialog.component';
 import { FooterComponent } from '../../shared/components/footer/footer.component';
+
+interface ChatMessage {
+  role: 'user' | 'bot';
+  text: string;
+}
 
 @Component({
   selector: 'app-home',
@@ -24,7 +30,10 @@ import { FooterComponent } from '../../shared/components/footer/footer.component
   templateUrl: './home.component.html',
   styleUrl: './home.component.scss'
 })
-export class HomeComponent implements OnInit {
+export class HomeComponent implements OnInit, AfterViewChecked {
+  @ViewChild('chatMessagesContainer') private chatMessagesContainer?: ElementRef<HTMLDivElement>;
+  private shouldScrollToBottom = false;
+
   programs: Program[] = [];
   filteredPrograms: Program[] = [];
   selectedCategory = 'ALL';
@@ -42,6 +51,18 @@ export class HomeComponent implements OnInit {
   isAssessing = false;
   assessmentError = '';
   aiStatus: AiStatus | null = null;
+
+  // Chatbot state
+  chatOpen = false;
+  chatSessionId = `site-${Date.now()}`;
+  chatInput = '';
+  chatMessages: ChatMessage[] = [
+    {
+      role: 'bot',
+      text: 'Hi! I can help you choose the right mentorship track, understand pricing, or guide you through the resume assessment process.'
+    }
+  ];
+  isChatSending = false;
 
   // FAQ accordion state
   activeFaqIndex: number | null = 0;
@@ -146,6 +167,7 @@ export class HomeComponent implements OnInit {
   constructor(
     private programService: ProgramService,
     private resumeAssessmentService: ResumeAssessmentService,
+    private chatbotService: ChatbotService,
     private router: Router
   ) {}
 
@@ -163,6 +185,20 @@ export class HomeComponent implements OnInit {
         this.aiStatus = null;
       }
     });
+  }
+
+  ngAfterViewChecked(): void {
+    this.scrollToBottomIfNeeded();
+  }
+
+  private scrollToBottomIfNeeded(): void {
+    if (!this.shouldScrollToBottom || !this.chatMessagesContainer) {
+      return;
+    }
+
+    const element = this.chatMessagesContainer.nativeElement;
+    element.scrollTop = element.scrollHeight;
+    this.shouldScrollToBottom = false;
   }
 
   fetchPrograms(): void {
@@ -275,6 +311,61 @@ export class HomeComponent implements OnInit {
         }
       }
     });
+  }
+
+  toggleChat(): void {
+    this.chatOpen = !this.chatOpen;
+    if (this.chatOpen) {
+      setTimeout(() => {
+        this.shouldScrollToBottom = true;
+        this.scrollToBottomIfNeeded();
+      }, 0);
+    }
+  }
+
+  sendChatMessage(): void {
+    const message = this.chatInput.trim();
+    if (!message || this.isChatSending) {
+      return;
+    }
+
+    this.chatMessages.push({ role: 'user', text: message });
+    this.shouldScrollToBottom = true;
+    const currentMessage = message;
+    this.chatInput = '';
+    this.isChatSending = true;
+
+    this.chatbotService.sendMessage(currentMessage, this.chatSessionId).subscribe({
+      next: (response) => {
+        this.chatMessages.push({ role: 'bot', text: response.reply });
+        this.shouldScrollToBottom = true;
+        this.isChatSending = false;
+      },
+      error: () => {
+        this.chatMessages.push({
+          role: 'bot',
+          text: 'I am temporarily unavailable. Please try again in a moment or use the resume checker to continue.'
+        });
+        this.shouldScrollToBottom = true;
+        this.isChatSending = false;
+      }
+    });
+  }
+
+  sendSuggestedMessage(message: string): void {
+    this.chatInput = message;
+    this.sendChatMessage();
+  }
+
+  formatChatText(text: string): string {
+    return (text || '')
+      .replace(/\*\*(.*?)\*\*/g, '$1')
+      .replace(/\*(.*?)\*/g, '$1')
+      .replace(/__(.*?)__/g, '$1')
+      .replace(/_(.*?)_/g, '$1')
+      .replace(/\r\n/g, '\n')
+      .replace(/\n\s*[-*+]\s+/g, '\n')
+      .trim();
   }
 }
 
