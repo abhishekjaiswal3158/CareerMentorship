@@ -3,10 +3,12 @@ package com.ats.resumes.ai;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
@@ -81,6 +83,7 @@ public class LlmClientService {
             outcome = switch (provider.toUpperCase(Locale.ROOT)) {
                 case "GEMINI" -> callGeminiWithRetry(systemPrompt, userPrompt);
                 case "OPENAI" -> callOpenAi(systemPrompt, userPrompt);
+                case "MISTRAL" -> callMistral(systemPrompt, userPrompt);
                 case "OLLAMA" -> callOllama(systemPrompt, userPrompt);
                 default -> new LlmCallOutcome(Optional.empty(), "Unsupported AI provider: " + provider);
             };
@@ -147,7 +150,13 @@ public class LlmClientService {
         if ("AUTO".equalsIgnoreCase(configured)) {
             if (hasKey) {
                 String trimmedKey = aiProperties.getApiKey().trim();
-                return (trimmedKey.startsWith("AIza") || trimmedKey.startsWith("AQ.")) ? "GEMINI" : "OPENAI";
+                if (trimmedKey.startsWith("AIza") || trimmedKey.startsWith("AQ.")) {
+                    return "GEMINI";
+                }
+                if (trimmedKey.startsWith("mstrl_") || trimmedKey.startsWith("mst")) {
+                    return "MISTRAL";
+                }
+                return "OPENAI";
             }
             return "DISABLED";
         }
@@ -452,9 +461,110 @@ public class LlmClientService {
             .body(String.class);
 
         Optional<String> extracted = extractOpenAiText(response).map(LlmClientService::stripMarkdownCodeFences);
-        return extracted
-            .map(text -> new LlmCallOutcome(Optional.of(new LlmResult(text, "OPENAI", model)), null))
-            .orElseGet(() -> new LlmCallOutcome(Optional.empty(), "OpenAI returned an empty response."));
+        if (extracted.isPresent() && !extracted.get().isBlank()) {
+            return new LlmCallOutcome(
+                Optional.of(new LlmResult(extracted.get(), "OPENAI", model)), null);
+        }
+        return new LlmCallOutcome(Optional.empty(), "OpenAI returned an empty response.");
+    }
+
+    private LlmCallOutcome callMistral(String systemPrompt, String userPrompt) {
+        String apiKey = aiProperties.getApiKey();
+
+        if (apiKey == null || apiKey.isBlank()) {
+            return new LlmCallOutcome(Optional.empty(), "MISTRAL API key is missing.");
+        }
+
+        String baseUrl = aiProperties.getBaseUrl() != null && !aiProperties.getBaseUrl().isBlank()
+                ? aiProperties.getBaseUrl()
+                : "https://api.mistral.ai/v1/chat/completions";
+
+        String model = aiProperties.getModel() != null && !aiProperties.getModel().isBlank()
+                ? aiProperties.getModel()
+                : "ministral-8b-latest";
+
+        int maxRetries = aiProperties.getMaxRetries();
+        long retryDelayMs = aiProperties.getRetryDelayMs();
+
+        List<Map<String, String>> messages = List.of(
+                Map.of("role", "system", "content", systemPrompt),
+                Map.of("role", "user", "content", userPrompt)
+        );
+
+        Map<String, Object> body = Map.of(
+                "model", model,
+                "messages", messages,
+                "temperature", 0.7
+        );
+
+        for (int attempt = 0; attempt <= maxRetries; attempt++) {
+            try {
+                String response = restClient.post()
+                        .uri(baseUrl)
+                        .header("Authorization", "Bearer " + apiKey)
+                        .header("Content-Type", "application/json")
+                        .body(body)
+                        .retrieve()
+                        .body(String.class);
+
+                Optional<String> extracted = extractOpenAiText(response)
+                        .map(LlmClientService::stripMarkdownCodeFences);
+
+                if (extracted.isPresent() && !extracted.get().isBlank()) {
+                    return new LlmCallOutcome(
+                            Optional.of(new LlmResult(extracted.get(), "MISTRAL", model)),
+                            null
+                    );
+                }
+
+                return new LlmCallOutcome(
+                        Optional.empty(),
+                        "Mistral returned an empty response."
+                );
+
+            } catch (HttpClientErrorException.TooManyRequests ex) {
+
+                if (attempt == maxRetries) {
+                    return new LlmCallOutcome(
+                            Optional.empty(),
+                            "Mistral rate limit exceeded after " + maxRetries + " retries."
+                    );
+                }
+
+                long waitTime = retryDelayMs * (long) Math.pow(2, attempt);
+
+                // Use Retry-After header if Mistral provides it.
+                String retryAfter = ex.getResponseHeaders() != null
+                        ? ex.getResponseHeaders().getFirst(HttpHeaders.RETRY_AFTER)
+                        : null;
+
+                if (retryAfter != null) {
+                    try {
+                        waitTime = Long.parseLong(retryAfter.trim()) * 1000;
+                    } catch (NumberFormatException ignored) {
+                        // Use exponential backoff if Retry-After is not numeric.
+                    }
+                }
+
+                log.warn(
+                        "Mistral rate limit (429). Retry {}/{} after {} ms",
+                        attempt + 1, maxRetries, waitTime
+                );
+
+                try {
+                    Thread.sleep(waitTime);
+                } catch (InterruptedException interruptedException) {
+                    Thread.currentThread().interrupt();
+
+                    return new LlmCallOutcome(
+                            Optional.empty(),
+                            "Mistral retry interrupted."
+                    );
+                }
+            }
+        }
+
+        return new LlmCallOutcome(Optional.empty(), "Mistral request failed.");
     }
 
     private LlmCallOutcome callOllama(String systemPrompt, String userPrompt) {

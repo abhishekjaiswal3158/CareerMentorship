@@ -414,5 +414,53 @@
 
   <!-- Global Footer -->
   <app-footer></app-footer>
+
+  <!-- Floating chatbot -->
+  <div class="chatbot-widget" [class.open]="chatOpen">
+    <button class="chatbot-toggle" type="button" (click)="toggleChat()" aria-label="Toggle chatbot">
+      <span *ngIf="!chatOpen">💬</span>
+      <span *ngIf="chatOpen">✕</span>
+    </button>
+
+    <div class="chatbot-panel" *ngIf="chatOpen">
+      <div class="chatbot-header">
+        <div>
+          <strong>CareerMentor AI</strong>
+          <small>Online</small>
+        </div>
+      </div>
+
+      <div class="chatbot-messages" #chatMessagesContainer>
+        <div *ngFor="let message of chatMessages" [class.user]="message.role === 'user'" [class.bot]="message.role === 'bot'" class="chat-bubble">
+          {{ formatChatText(message.text) }}
+        </div>
+
+        <div *ngIf="isChatSending" class="chat-bubble bot typing-bubble" aria-live="polite" aria-label="Chatbot is typing">
+          <span class="typing-dots" aria-hidden="true">
+            <i></i>
+            <i></i>
+            <i></i>
+          </span>
+        </div>
+      </div>
+
+      <div class="chatbot-suggestions" *ngIf="chatMessages.length <= 2">
+        <button type="button" (click)="sendSuggestedMessage('Which program should I choose?')">Which program should I choose?</button>
+        <button type="button" (click)="sendSuggestedMessage('How does the resume assessment work?')">How does the resume assessment work?</button>
+      </div>
+
+      <div class="chatbot-input-row">
+        <input
+          [(ngModel)]="chatInput"
+          type="text"
+          placeholder="Ask about programs or resume support..."
+          (keyup.enter)="sendChatMessage()"
+        />
+        <button type="button" [disabled]="isChatSending" (click)="sendChatMessage()">
+          {{ isChatSending ? '...' : 'Send' }}
+        </button>
+      </div>
+    </div>
+  </div>
 </div>
 
