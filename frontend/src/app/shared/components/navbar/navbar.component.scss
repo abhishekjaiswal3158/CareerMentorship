@@ -30,11 +30,29 @@
     justify-content: center;
   }
 
+  &__logo-img {
+    width: 38px;
+    height: 38px;
+    border-radius: 9px;
+    object-fit: cover;
+    display: block;
+    box-shadow: var(--shadow-sm);
+  }
+
   &__brand-text {
     font-size: 1.375rem;
     font-weight: 800;
-    color: var(--color-text);
+    color: #142747;
     letter-spacing: -0.025em;
+    line-height: 1;
+  }
+
+  &__brand-tech {
+    color: #0b9e82;
+  }
+
+  &__brand-counsel {
+    color: #142747;
   }
 
   &__links {

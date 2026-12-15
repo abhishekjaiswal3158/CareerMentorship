@@ -38,7 +38,7 @@ spring:
 app:
   ai:
     enabled: ${AI_ENABLED:true}
-    provider: ${AI_PROVIDER:GEMINI} # GEMINI, OPENAI, OLLAMA, AUTO
+    provider: ${AI_PROVIDER:GEMINI} # GEMINI, MISTRAL, OPENAI, OLLAMA, AUTO
     api-key: ${GEMINI_API_KEY:${AI_API_KEY:}}
     model: ${GEMINI_MODEL:${AI_MODEL:gemini-3.8-flash}}
     fallback-models: ${GEMINI_FALLBACK_MODELS:}
@@ -50,6 +50,9 @@ app:
     ollama-model: ${OLLAMA_MODEL:llama3.1:latest}
     ollama-base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
     ollama-timeout-ms: ${OLLAMA_TIMEOUT_MS:90000}
+    mistral-api-key: ${MISTRAL_API_KEY:}
+    mistral-model: ${MISTRAL_MODEL:mistral-small-latest}
+    mistral-base-url: ${MISTRAL_BASE_URL:https://api.mistral.ai/v1/chat/completions}
     log-prompts: ${AI_LOG_PROMPTS:false}
 
 ---

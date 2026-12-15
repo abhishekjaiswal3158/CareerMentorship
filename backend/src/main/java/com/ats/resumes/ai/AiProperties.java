@@ -12,7 +12,7 @@ import java.util.List;
 @Data
 public class AiProperties {
     private boolean enabled = true;
-    private String provider = "GEMINI"; // GEMINI, OPENAI, OLLAMA, AUTO
+    private String provider = "GEMINI"; // GEMINI, MISTRAL, OPENAI, OLLAMA, AUTO
     private String apiKey = "";
     private String model = "gemini-3.8-flash";
     private List<String> fallbackModels = new ArrayList<>();
@@ -26,6 +26,11 @@ public class AiProperties {
     private String ollamaModel = "llama3.1:latest";
     private String ollamaBaseUrl = "http://localhost:11434";
     private int ollamaTimeoutMs = 90000;
+
+    // Mistral AI configuration
+    private String mistralApiKey = "";
+    private String mistralModel = "mistral-small-latest";
+    private String mistralBaseUrl = "https://api.mistral.ai/v1/chat/completions";
 
     // Debug logging for LLM inputs/outputs (keep false in production per privacy policy)
     private boolean logPrompts = false;

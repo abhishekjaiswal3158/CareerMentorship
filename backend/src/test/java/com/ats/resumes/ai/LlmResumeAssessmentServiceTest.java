@@ -4,7 +4,9 @@ import com.ats.resumes.dto.CategoryScoreDto;
 import com.ats.resumes.service.ResumeScoringService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.ResourceAccessException;
 
@@ -403,5 +405,115 @@ class LlmResumeAssessmentServiceTest {
         assertTrue(outcome.result().isEmpty());
         assertNotNull(outcome.failureReason());
         assertTrue(outcome.failureReason().contains("Local Ollama server is not running"));
+    }
+
+    @Test
+    void resolveProvider_supportsMistralAndIsolatesGeminiConfig() {
+        AiProperties props = new AiProperties();
+        props.setEnabled(true);
+        props.setProvider("MISTRAL");
+        props.setApiKey("AIzaSyGeminiKeyShouldNotBeUsedForMistral");
+        props.setModel("gemini-3.8-flash");
+        props.setMistralApiKey("");
+        props.setMistralModel("mistral-small-latest");
+
+        LlmClientService missingMistralKeyClient = new LlmClientService(props, objectMapper);
+        assertEquals("DISABLED", missingMistralKeyClient.resolveProvider());
+        assertFalse(missingMistralKeyClient.isConfigured());
+
+        props.setMistralApiKey("mistral-secret-test-key");
+        LlmClientService mistralClient = new LlmClientService(props, objectMapper);
+        assertEquals("MISTRAL", mistralClient.resolveProvider());
+        assertEquals("mistral-small-latest", mistralClient.getActiveModel());
+        assertTrue(mistralClient.isConfigured());
+
+        props.setProvider("AUTO");
+        props.setApiKey("");
+        LlmClientService autoMistralClient = new LlmClientService(props, objectMapper);
+        assertEquals("MISTRAL", autoMistralClient.resolveProvider());
+    }
+
+    @Test
+    void generateDetailed_usesMistralAndRetriesTransient429() {
+        AiProperties props = new AiProperties();
+        props.setEnabled(true);
+        props.setProvider("MISTRAL");
+        props.setMistralApiKey("mistral-secret-test-key");
+        props.setMistralModel("mistral-small-latest");
+        props.setModel("gemini-3.8-flash");
+        props.setMaxRetries(1);
+        props.setRetryDelayMs(10);
+
+        AtomicInteger attempts = new AtomicInteger(0);
+        LlmClientService client = new LlmClientService(props, objectMapper) {
+            @Override
+            protected String postChatCompletionsRequest(String uri, String apiKey, Map<String, Object> body) {
+                assertEquals("https://api.mistral.ai/v1/chat/completions", uri);
+                assertEquals("mistral-secret-test-key", apiKey);
+                assertEquals("mistral-small-latest", body.get("model"));
+                assertEquals(Map.of("type", "json_object"), body.get("response_format"));
+
+                if (attempts.incrementAndGet() == 1) {
+                    HttpHeaders headers = new HttpHeaders();
+                    headers.add("Retry-After", "0.01");
+                    headers.add("x-ratelimit-remaining-req-minute", "0");
+                    throw HttpClientErrorException.create(
+                        HttpStatus.TOO_MANY_REQUESTS, "Too Many Requests", headers,
+                        "{\"message\":\"rate limited\"}".getBytes(StandardCharsets.UTF_8), StandardCharsets.UTF_8);
+                }
+                return """
+                    {
+                      "choices": [
+                        {
+                          "message": {
+                            "content": "{\\"executiveSummary\\":\\"Strong systems engineer\\"}"
+                          }
+                        }
+                      ]
+                    }
+                    """;
+            }
+
+            @Override
+            protected void sleepBeforeRetry(int attempt) {
+                // no-op for fast unit test
+            }
+        };
+
+        LlmClientService.LlmCallOutcome outcome = client.generateDetailed("sys", "user");
+        assertTrue(outcome.result().isPresent());
+        assertEquals("MISTRAL", outcome.result().get().provider());
+        assertEquals("mistral-small-latest", outcome.result().get().model());
+        assertEquals("{\"executiveSummary\":\"Strong systems engineer\"}", outcome.result().get().content());
+        assertEquals(2, attempts.get());
+    }
+
+    @Test
+    void generateDetailed_failsFastOnMistral402PaymentRequired() {
+        AiProperties props = new AiProperties();
+        props.setEnabled(true);
+        props.setProvider("MISTRAL");
+        props.setMistralApiKey("mistral-secret-test-key");
+        props.setMistralModel("mistral-small-latest");
+        props.setMaxRetries(2);
+        props.setRetryDelayMs(10);
+
+        AtomicInteger attempts = new AtomicInteger(0);
+        LlmClientService client = new LlmClientService(props, objectMapper) {
+            @Override
+            protected String postChatCompletionsRequest(String uri, String apiKey, Map<String, Object> body) {
+                attempts.incrementAndGet();
+                throw HttpClientErrorException.create(
+                    HttpStatus.PAYMENT_REQUIRED, "Payment Required", null,
+                    "{\"message\":\"Payment required\"}".getBytes(StandardCharsets.UTF_8), StandardCharsets.UTF_8);
+            }
+        };
+
+        LlmClientService.LlmCallOutcome outcome = client.generateDetailed("sys", "user");
+        assertTrue(outcome.result().isEmpty());
+        assertNotNull(outcome.failureReason());
+        assertTrue(outcome.failureReason().contains("402"));
+        assertTrue(outcome.failureReason().contains("billing / API plan required"));
+        assertEquals(1, attempts.get());
     }
 }

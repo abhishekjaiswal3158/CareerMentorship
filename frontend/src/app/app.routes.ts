@@ -7,17 +7,17 @@ export const routes: Routes = [
   {
     path: '',
     component: HomeComponent,
-    title: 'CareerMentor - IT Career Mentorship Platform'
+    title: 'TechCounsel - IT Career Mentorship Platform'
   },
   {
     path: 'programs/:id',
     component: ProgramDetailPageComponent,
-    title: 'Program Details - CareerMentor'
+    title: 'Program Details - TechCounsel'
   },
   {
     path: 'assessments/:id',
     component: ResumeReportComponent,
-    title: 'Resume Assessment Report - CareerMentor'
+    title: 'Resume Assessment Report - TechCounsel'
   },
   {
     path: '**',

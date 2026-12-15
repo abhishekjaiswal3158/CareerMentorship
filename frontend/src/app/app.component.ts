@@ -19,5 +19,5 @@ import { NavbarComponent } from './shared/components/navbar/navbar.component';
   `]
 })
 export class AppComponent {
-  title = 'CareerMentor';
+  title = 'TechCounsel';
 }

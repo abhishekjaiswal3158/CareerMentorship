@@ -3,6 +3,7 @@ package com.ats.resumes.ai;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
@@ -67,7 +68,7 @@ public class LlmClientService {
         String provider = resolveProvider();
         if ("DISABLED".equalsIgnoreCase(provider)) {
             return new LlmCallOutcome(Optional.empty(),
-                "No LLM API key configured. Set GEMINI_API_KEY to enable Live Gemini AI.");
+                "No LLM API key configured. Set MISTRAL_API_KEY, GEMINI_API_KEY, or AI_PROVIDER=OLLAMA to enable Live AI.");
         }
 
         if (aiProperties.isLogPrompts()) {
@@ -80,7 +81,8 @@ public class LlmClientService {
         try {
             outcome = switch (provider.toUpperCase(Locale.ROOT)) {
                 case "GEMINI" -> callGeminiWithRetry(systemPrompt, userPrompt);
-                case "OPENAI" -> callOpenAi(systemPrompt, userPrompt);
+                case "MISTRAL" -> callMistralWithRetry(systemPrompt, userPrompt);
+                case "OPENAI" -> callOpenAiWithRetry(systemPrompt, userPrompt);
                 case "OLLAMA" -> callOllama(systemPrompt, userPrompt);
                 default -> new LlmCallOutcome(Optional.empty(), "Unsupported AI provider: " + provider);
             };
@@ -121,16 +123,31 @@ public class LlmClientService {
             }
             String configured = aiProperties.getModel();
             if (configured != null && !configured.isBlank()
-                && !configured.startsWith("gemini-") && !configured.startsWith("gpt-")) {
+                && !configured.startsWith("gemini-")
+                && !configured.startsWith("gpt-")
+                && !configured.startsWith("mistral-")) {
                 return configured.trim();
             }
             return "llama3.1:latest";
+        }
+        if ("MISTRAL".equalsIgnoreCase(provider)) {
+            if (aiProperties.getMistralModel() != null && !aiProperties.getMistralModel().isBlank()) {
+                return aiProperties.getMistralModel().trim();
+            }
+            String configured = aiProperties.getModel();
+            if (configured != null && !configured.isBlank()
+                && !configured.startsWith("gemini-")
+                && !configured.startsWith("gpt-")) {
+                return configured.trim();
+            }
+            return "mistral-small-latest";
         }
         if (aiProperties.getModel() != null && !aiProperties.getModel().isBlank()) {
             return aiProperties.getModel().trim();
         }
         return switch (provider.toUpperCase(Locale.ROOT)) {
             case "GEMINI" -> "gemini-3.8-flash";
+            case "MISTRAL" -> "mistral-small-latest";
             case "OPENAI" -> "gpt-4o-mini";
             default -> "gemini-3.8-flash";
         };
@@ -142,21 +159,47 @@ public class LlmClientService {
         }
 
         String configured = aiProperties.getProvider() != null ? aiProperties.getProvider().trim() : "AUTO";
-        boolean hasKey = aiProperties.getApiKey() != null && !aiProperties.getApiKey().isBlank();
+        boolean hasGenericKey = aiProperties.getApiKey() != null && !aiProperties.getApiKey().isBlank();
+        boolean hasMistralKey = !resolveMistralApiKey().isBlank();
 
         if ("AUTO".equalsIgnoreCase(configured)) {
-            if (hasKey) {
-                String trimmedKey = aiProperties.getApiKey().trim();
-                return (trimmedKey.startsWith("AIza") || trimmedKey.startsWith("AQ.")) ? "GEMINI" : "OPENAI";
+            if (hasGenericKey) {
+                return isGeminiKeyFormat(aiProperties.getApiKey()) ? "GEMINI" : "OPENAI";
+            }
+            if (hasMistralKey) {
+                return "MISTRAL";
             }
             return "DISABLED";
         }
 
-        if (("GEMINI".equalsIgnoreCase(configured) || "OPENAI".equalsIgnoreCase(configured)) && !hasKey) {
+        if ("MISTRAL".equalsIgnoreCase(configured) && !hasMistralKey) {
+            return "DISABLED";
+        }
+
+        if (("GEMINI".equalsIgnoreCase(configured) || "OPENAI".equalsIgnoreCase(configured)) && !hasGenericKey) {
             return "DISABLED";
         }
 
         return configured.toUpperCase(Locale.ROOT);
+    }
+
+    private String resolveMistralApiKey() {
+        if (aiProperties.getMistralApiKey() != null && !aiProperties.getMistralApiKey().isBlank()) {
+            return aiProperties.getMistralApiKey().trim();
+        }
+        String generic = aiProperties.getApiKey();
+        if (generic != null && !generic.isBlank() && !isGeminiKeyFormat(generic)) {
+            return generic.trim();
+        }
+        return "";
+    }
+
+    private boolean isGeminiKeyFormat(String key) {
+        if (key == null) {
+            return false;
+        }
+        String trimmed = key.trim();
+        return trimmed.startsWith("AIza") || trimmed.startsWith("AQ.");
     }
 
     private LlmCallOutcome callGeminiWithRetry(String systemPrompt, String userPrompt) {
@@ -397,6 +440,50 @@ public class LlmClientService {
             .body(String.class);
     }
 
+    protected void sleepBeforeRateLimitRetry(int attempt, HttpHeaders headers) {
+        long retryAfterMs = parseRetryAfterMs(headers);
+        if (retryAfterMs > 0) {
+            try {
+                Thread.sleep(Math.min(5000L, retryAfterMs));
+                return;
+            } catch (InterruptedException ie) {
+                Thread.currentThread().interrupt();
+                return;
+            }
+        }
+        sleepBeforeRetry(attempt);
+    }
+
+    private long parseRetryAfterMs(HttpHeaders headers) {
+        if (headers == null) {
+            return -1L;
+        }
+        String retryAfter = headers.getFirst(HttpHeaders.RETRY_AFTER);
+        if (retryAfter == null || retryAfter.isBlank()) {
+            return -1L;
+        }
+        try {
+            double seconds = Double.parseDouble(retryAfter.trim());
+            return seconds > 0 ? Math.round(seconds * 1000.0) : -1L;
+        } catch (NumberFormatException ignored) {
+            return -1L;
+        }
+    }
+
+    private String formatRateLimitHeaders(HttpHeaders headers) {
+        if (headers == null || headers.isEmpty()) {
+            return "";
+        }
+        List<String> relevant = new ArrayList<>();
+        headers.forEach((name, values) -> {
+            String lower = name.toLowerCase(Locale.ROOT);
+            if ((lower.startsWith("x-ratelimit") || lower.equals("retry-after")) && values != null && !values.isEmpty()) {
+                relevant.add(name + "=" + String.join(",", values));
+            }
+        });
+        return relevant.isEmpty() ? "" : " [headers: " + String.join(", ", relevant) + "]";
+    }
+
     protected void sleepBeforeRetry(int attempt) {
         long delayMs = Math.max(100L, aiProperties.getRetryDelayMs()) * attempt;
         try {
@@ -420,16 +507,49 @@ public class LlmClientService {
         };
     }
 
-    private LlmCallOutcome callOpenAi(String systemPrompt, String userPrompt) {
-        String apiKey = aiProperties.getApiKey();
-        if (apiKey == null || apiKey.isBlank()) {
+    private LlmCallOutcome callMistralWithRetry(String systemPrompt, String userPrompt) {
+        String apiKey = resolveMistralApiKey();
+        if (apiKey.isBlank()) {
+            return new LlmCallOutcome(Optional.empty(), "MISTRAL_API_KEY is missing.");
+        }
+
+        String baseUrl = (aiProperties.getMistralBaseUrl() != null && !aiProperties.getMistralBaseUrl().isBlank())
+            ? aiProperties.getMistralBaseUrl().trim()
+            : ((aiProperties.getBaseUrl() != null && !aiProperties.getBaseUrl().isBlank())
+                ? aiProperties.getBaseUrl().trim()
+                : "https://api.mistral.ai/v1/chat/completions");
+
+        return callChatCompletionsWithRetry(
+            "MISTRAL", "Mistral AI", "MISTRAL_API_KEY / MISTRAL_MODEL",
+            apiKey, baseUrl, getActiveModel(), systemPrompt, userPrompt
+        );
+    }
+
+    private LlmCallOutcome callOpenAiWithRetry(String systemPrompt, String userPrompt) {
+        String apiKey = aiProperties.getApiKey() != null ? aiProperties.getApiKey().trim() : "";
+        if (apiKey.isBlank()) {
             return new LlmCallOutcome(Optional.empty(), "OPENAI API key is missing.");
         }
 
         String baseUrl = aiProperties.getBaseUrl() != null && !aiProperties.getBaseUrl().isBlank()
-            ? aiProperties.getBaseUrl() : "https://api.openai.com/v1/chat/completions";
+            ? aiProperties.getBaseUrl().trim()
+            : "https://api.openai.com/v1/chat/completions";
 
-        String model = getActiveModel();
+        return callChatCompletionsWithRetry(
+            "OPENAI", "OpenAI", "AI_API_KEY / AI_MODEL",
+            apiKey, baseUrl, getActiveModel(), systemPrompt, userPrompt
+        );
+    }
+
+    private LlmCallOutcome callChatCompletionsWithRetry(
+            String providerCode,
+            String providerLabel,
+            String envHint,
+            String apiKey,
+            String baseUrl,
+            String model,
+            String systemPrompt,
+            String userPrompt) {
 
         List<Map<String, String>> messages = List.of(
             Map.of("role", "system", "content", systemPrompt),
@@ -440,21 +560,78 @@ public class LlmClientService {
             "model", model,
             "messages", messages,
             "temperature", 0.2,
+            "max_tokens", Math.min(4096, Math.max(1024, aiProperties.getMaxOutputTokens())),
             "response_format", Map.of("type", "json_object")
         );
 
-        String response = restClient.post()
-            .uri(baseUrl)
+        int maxAttempts = 1 + Math.max(0, aiProperties.getMaxRetries());
+        String lastFailure = providerLabel + " returned an empty response.";
+
+        for (int attempt = 1; attempt <= maxAttempts; attempt++) {
+            try {
+                String response = postChatCompletionsRequest(baseUrl, apiKey, body);
+                Optional<String> extracted = extractChatCompletionText(response, providerLabel)
+                    .map(LlmClientService::stripThinkingBlocks)
+                    .map(LlmClientService::stripMarkdownCodeFences);
+
+                if (extracted.isPresent() && !extracted.get().isBlank()) {
+                    return new LlmCallOutcome(Optional.of(new LlmResult(extracted.get(), providerCode, model)), null);
+                }
+                lastFailure = providerLabel + " returned an empty response for model " + model + ".";
+                break;
+            } catch (HttpStatusCodeException ex) {
+                int code = ex.getStatusCode().value();
+                lastFailure = summarizeChatCompletionHttpError(providerLabel, envHint, code, model);
+                String rateHeaders = code == 429 ? formatRateLimitHeaders(ex.getResponseHeaders()) : "";
+                log.warn("{} call failed (model={}, attempt={}/{}, status={}){}: {}",
+                    providerLabel, model, attempt, maxAttempts, code, rateHeaders, ex.getResponseBodyAsString());
+
+                if (!isTransientStatus(code)) {
+                    break;
+                }
+                if (attempt < maxAttempts) {
+                    if (code == 429) {
+                        sleepBeforeRateLimitRetry(attempt, ex.getResponseHeaders());
+                    } else {
+                        sleepBeforeRetry(attempt);
+                    }
+                }
+            } catch (ResourceAccessException ex) {
+                lastFailure = providerLabel + " API request timed out for model " + model + ".";
+                log.warn("{} call timed out (model={}, attempt={}/{}): {}",
+                    providerLabel, model, attempt, maxAttempts, ex.getMessage());
+                if (attempt < maxAttempts) {
+                    sleepBeforeRetry(attempt);
+                }
+            } catch (Exception ex) {
+                lastFailure = "Unexpected " + providerLabel + " error (" + ex.getClass().getSimpleName() + ").";
+                log.warn("{} call failed unexpectedly (model={}): {}", providerLabel, model, ex.getMessage());
+                break;
+            }
+        }
+
+        return new LlmCallOutcome(Optional.empty(), lastFailure);
+    }
+
+    protected String postChatCompletionsRequest(String uri, String apiKey, Map<String, Object> body) {
+        return restClient.post()
+            .uri(uri)
             .header("Authorization", "Bearer " + apiKey)
             .contentType(MediaType.APPLICATION_JSON)
             .body(body)
             .retrieve()
             .body(String.class);
+    }
 
-        Optional<String> extracted = extractOpenAiText(response).map(LlmClientService::stripMarkdownCodeFences);
-        return extracted
-            .map(text -> new LlmCallOutcome(Optional.of(new LlmResult(text, "OPENAI", model)), null))
-            .orElseGet(() -> new LlmCallOutcome(Optional.empty(), "OpenAI returned an empty response."));
+    private String summarizeChatCompletionHttpError(String providerLabel, String envHint, int statusCode, String model) {
+        return switch (statusCode) {
+            case 429 -> providerLabel + " rate limit / quota reached (429) for " + model + ". Showing deterministic ATS rubric results.";
+            case 402 -> providerLabel + " billing / API plan required (402). Activate a plan (e.g., free Experiment plan via phone verification or add credits) in your provider console.";
+            case 401, 403 -> providerLabel + " API key was rejected (" + statusCode + "). Check " + envHint + " in backend/.env.";
+            case 404 -> "Configured " + providerLabel + " model (" + model + ") is unavailable (404). Check " + envHint + " in backend/.env.";
+            case 500, 502, 503, 504 -> providerLabel + " (" + model + ") is experiencing temporary high demand (" + statusCode + "). Showing deterministic ATS rubric results — please retry in a moment.";
+            default -> providerLabel + " returned HTTP " + statusCode + ". Showing deterministic ATS rubric results.";
+        };
     }
 
     private LlmCallOutcome callOllama(String systemPrompt, String userPrompt) {
@@ -623,15 +800,26 @@ public class LlmClientService {
         return Optional.empty();
     }
 
-    private Optional<String> extractOpenAiText(String json) {
+    private Optional<String> extractChatCompletionText(String json, String providerLabel) {
         try {
             JsonNode root = objectMapper.readTree(json);
-            JsonNode textNode = root.path("choices").path(0).path("message").path("content");
-            if (!textNode.isMissingNode() && !textNode.isNull()) {
-                return Optional.of(textNode.asText());
+            JsonNode contentNode = root.path("choices").path(0).path("message").path("content");
+            if (contentNode.isTextual()) {
+                return Optional.of(contentNode.asText());
+            }
+            if (contentNode.isArray()) {
+                StringBuilder sb = new StringBuilder();
+                for (JsonNode part : contentNode) {
+                    if ("text".equals(part.path("type").asText("")) && part.hasNonNull("text")) {
+                        sb.append(part.path("text").asText());
+                    }
+                }
+                if (!sb.isEmpty()) {
+                    return Optional.of(sb.toString());
+                }
             }
         } catch (Exception e) {
-            log.error("Failed to parse OpenAI response", e);
+            log.error("Failed to parse {} response", providerLabel, e);
         }
         return Optional.empty();
     }
