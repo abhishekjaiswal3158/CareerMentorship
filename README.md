@@ -131,6 +131,18 @@ AI_LOG_PROMPTS=false
 | `AI_RETRY_DELAY_MS` | `800` | Base retry backoff delay (ms) |
 | `AI_LOG_PROMPTS` | `false` | Log full LLM input prompts and outputs (`true` for local debugging only) |
 
+#### MSAL / Microsoft Entra External ID (CIAM) Variables
+Supports public Email/OTP & Google social sign-in on Angular (`@azure/msal-angular` + `@azure/msal-browser`) and JWT RBAC on Spring Boot (`oauth2-resource-server`):
+
+| Variable | Default | Description |
+|---|---|---|
+| `AUTH_ENABLED` | `true` | Enforce Spring Security JWT protection on `/api/v1/auth/**` & `/api/v1/admin/**` |
+| `ENTRA_CIAM_SUBDOMAIN` | *(empty)* | Entra External ID tenant subdomain (`https://<subdomain>.ciamlogin.com`) |
+| `ENTRA_TENANT_ID` | *(empty)* | Entra External ID `Directory (tenant) ID` |
+| `ENTRA_CLIENT_ID` | *(empty)* | SPA `Application (client) ID` (Angular reads this via `/api/v1/auth/config`) |
+| `ENTRA_API_SCOPE` | `access_as_user` | Exposed API scope name (resolves to `api://<clientId>/<scope>`) |
+| `AUTH_ADMIN_EMAILS` | *(empty)* | Comma-separated email allowlist granted `ROLE_ADMIN` alongside Entra `Admin` App Role |
+
 ### 3. Run Backend (Spring Boot)
 ```bash
 cd backend
@@ -165,6 +177,13 @@ cd frontend && npm run build
 |---|---|---|
 | `GET` | `/api/v1/programs` | List published programs (optional `?category=FIRST_IT_JOB\|JOB_SWITCH\|CAREER_GROWTH`) |
 | `GET` | `/api/v1/programs/{id}` | Get full details, deliverables, and FAQs for a published program |
+
+### Authentication & Personal History (MSAL / Entra External ID)
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| `GET` | `/api/v1/auth/config` | Public | Returns non-sensitive MSAL SPA config (`authority`, `clientId`, `apiScope`) |
+| `GET` | `/api/v1/auth/me` | Authenticated | Syncs Entra user into `users` table and returns profile + role |
+| `GET` | `/api/v1/auth/my-assessments` | Authenticated | Lists signed-in user's saved resume assessment history |
 
 ### Resume Assessment & AI Status
 | Method | Endpoint | Description |

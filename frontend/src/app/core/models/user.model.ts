@@ -1,0 +1,27 @@
+export interface UserProfile {
+  id: number;
+  subject: string;
+  email: string | null;
+  displayName: string;
+  role: 'USER' | 'ADMIN' | string;
+  admin: boolean;
+  lastLoginAt: string | null;
+}
+
+export interface AuthRuntimeConfig {
+  authEnabled: boolean;
+  entraConfigured: boolean;
+  authority: string;
+  clientId: string;
+  apiScope: string;
+}
+
+export interface AssessmentHistoryItem {
+  id: number;
+  fileName: string;
+  targetRole: string;
+  overallScore: number;
+  passing: boolean;
+  recommendedProgramTitle: string | null;
+  createdAt: string;
+}

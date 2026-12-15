@@ -1,0 +1,51 @@
+<div class="my-assessments-page">
+  <div class="container">
+    <div class="page-header">
+      <div>
+        <span class="badge-tag">Personal Workspace</span>
+        <h1>My Saved Resume Assessments</h1>
+        <p *ngIf="profile">Signed in as <strong>{{ profile.displayName }}</strong> ({{ profile.email || profile.subject }})</p>
+      </div>
+      <a routerLink="/" fragment="resume-checker" class="btn btn-primary">
+        Analyze New Resume
+      </a>
+    </div>
+
+    <div class="state-card" *ngIf="isLoading">
+      <div class="spinner"></div>
+      <p>Loading your assessment history...</p>
+    </div>
+
+    <div class="state-card error" *ngIf="!isLoading && errorMessage">
+      <p>{{ errorMessage }}</p>
+    </div>
+
+    <div class="state-card empty" *ngIf="!isLoading && !errorMessage && assessments.length === 0">
+      <h3>No saved assessments yet</h3>
+      <p>Upload a resume while signed in to keep track of your ATS score progress over time.</p>
+      <a routerLink="/" fragment="resume-checker" class="btn btn-primary">Upload Your First Resume</a>
+    </div>
+
+    <div class="history-grid" *ngIf="!isLoading && assessments.length > 0">
+      <article class="history-card" *ngFor="let item of assessments">
+        <div class="score-pill" [class.passing]="item.passing">
+          <span class="score-num">{{ item.overallScore }}</span>
+          <span class="score-max">/100</span>
+        </div>
+
+        <div class="card-body">
+          <h3>{{ item.fileName }}</h3>
+          <p class="role">Target Role: <strong>{{ item.targetRole }}</strong></p>
+          <p class="meta" *ngIf="item.recommendedProgramTitle">
+            Recommended Track: {{ item.recommendedProgramTitle }}
+          </p>
+          <p class="meta">{{ item.createdAt | date:'medium' }}</p>
+        </div>
+
+        <a [routerLink]="['/assessments', item.id]" class="btn btn-outline btn-sm">
+          View Report
+        </a>
+      </article>
+    </div>
+  </div>
+</div>

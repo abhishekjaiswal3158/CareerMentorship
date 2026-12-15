@@ -19,6 +19,8 @@
     "@angular/platform-browser": "~17.3.12",
     "@angular/platform-browser-dynamic": "~17.3.12",
     "@angular/router": "~17.3.12",
+    "@azure/msal-angular": "^3.1.0",
+    "@azure/msal-browser": "^3.30.0",
     "rxjs": "~7.8.1",
     "tslib": "^2.6.3",
     "zone.js": "~0.14.10"

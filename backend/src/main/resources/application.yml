@@ -34,7 +34,7 @@ spring:
       chat: none
       embedding: mistral
     mistralai:
-      api-key: ${MISTRAL_API_KEY:mstrl_e235htXBhwFQQFy9F8hQidOpB4MiXQbz_3ES4as}
+      api-key: ${MISTRAL_API_KEY:}
       embedding:
         options:
           model: mistral-embed
@@ -46,16 +46,37 @@ spring:
         distance-type: COSINE_DISTANCE
 
 app:
+  auth:
+    enabled: ${AUTH_ENABLED:true}
+    tenant-id: ${ENTRA_TENANT_ID:}
+    subdomain: ${ENTRA_CIAM_SUBDOMAIN:}
+    client-id: ${ENTRA_CLIENT_ID:}
+    api-scope: ${ENTRA_API_SCOPE:access_as_user}
+    issuer-uri: ${ENTRA_ISSUER_URI:}
+    jwk-set-uri: ${ENTRA_JWK_SET_URI:}
+    admin-emails: ${AUTH_ADMIN_EMAILS:}
+    admin-role-name: ${AUTH_ADMIN_ROLE:Admin}
   knowledge:
     ingestion:
       enabled: ${KNOWLEDGE_INGESTION_ENABLED:true}
   ai:
     enabled: ${AI_ENABLED:true}
     provider: ${AI_PROVIDER:MISTRAL}
-    api-key: ${MISTRAL_API_KEY:mstrl_e235htXBhwFQQFy9F8hQidOpB4MiXQbz_3ES4as}
-    model: ${AI_MODEL:ministral-8b-latest}
-    base-url: ${AI_BASE_URL:https://api.mistral.ai/v1/chat/completions}
-    timeout-ms: ${AI_TIMEOUT_MS:15000}
+    api-key: ${GEMINI_API_KEY:${AI_API_KEY:}}
+    model: ${GEMINI_MODEL:${AI_MODEL:gemini-3.8-flash}}
+    fallback-models: ${GEMINI_FALLBACK_MODELS:}
+    base-url: ${AI_BASE_URL:}
+    timeout-ms: ${AI_TIMEOUT_MS:25000}
+    max-output-tokens: ${AI_MAX_TOKENS:4096}
+    max-retries: ${AI_MAX_RETRIES:2}
+    retry-delay-ms: ${AI_RETRY_DELAY_MS:800}
+    ollama-model: ${OLLAMA_MODEL:llama3.1:latest}
+    ollama-base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
+    ollama-timeout-ms: ${OLLAMA_TIMEOUT_MS:90000}
+    mistral-api-key: ${MISTRAL_API_KEY:}
+    mistral-model: ${MISTRAL_MODEL:mistral-small-latest}
+    mistral-base-url: ${MISTRAL_BASE_URL:https://api.mistral.ai/v1/chat/completions}
+    log-prompts: ${AI_LOG_PROMPTS:false}
 
   whatsapp:
     enabled: ${WHATSAPP_ENABLED:false}
@@ -98,14 +119,14 @@ spring:
 app:
   ai:
     enabled: ${AI_ENABLED:true}
-    provider: ${AI_PROVIDER:MISTRAL} # GEMINI, MISTRAL, OPENAI, MISTRAL, OLLAMA, AUTO
-    api-key: ${AI_API_KEY:${MISTRAL_API_KEY:${spring.ai.mistralai.api-key}}}
-    model: ${AI_MODEL:ministral-8b-latest}
+    provider: ${AI_PROVIDER:MISTRAL} # GEMINI, MISTRAL, OPENAI, OLLAMA, AUTO
+    api-key: ${GEMINI_API_KEY:${AI_API_KEY:}}
+    model: ${GEMINI_MODEL:${AI_MODEL:gemini-3.8-flash}}
     fallback-models: ${GEMINI_FALLBACK_MODELS:}
     base-url: ${AI_BASE_URL:}
     timeout-ms: ${AI_TIMEOUT_MS:25000}
     max-output-tokens: ${AI_MAX_TOKENS:4096}
-    max-retries: ${AI_MAX_RETRIES:10}
+    max-retries: ${AI_MAX_RETRIES:2}
     retry-delay-ms: ${AI_RETRY_DELAY_MS:800}
     ollama-model: ${OLLAMA_MODEL:llama3.1:latest}
     ollama-base-url: ${OLLAMA_BASE_URL:http://localhost:11434}

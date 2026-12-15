@@ -1,4 +1,11 @@
 export const environment = {
   production: true,
-  apiUrl: '/'
+  apiUrl: '',
+  msal: {
+    clientId: '',
+    authority: '',
+    redirectUri: '/',
+    postLogoutRedirectUri: '/',
+    apiScope: ''
+  }
 };

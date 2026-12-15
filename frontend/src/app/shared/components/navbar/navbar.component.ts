@@ -1,6 +1,7 @@
-import { Component } from '@angular/core';
+import { Component, HostListener } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink, RouterLinkActive } from '@angular/router';
+import { AuthService } from '../../../core/auth/auth.service';
 
 @Component({
   selector: 'app-navbar',
@@ -11,6 +12,21 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
 })
 export class NavbarComponent {
   isMobileMenuOpen = false;
+  isUserMenuOpen = false;
+
+  readonly account$ = this.authService.account$;
+  readonly profile$ = this.authService.profile$;
+  readonly authNotice$ = this.authService.authNotice$;
+
+  constructor(private authService: AuthService) {}
+
+  get initials(): string {
+    return this.authService.getInitials();
+  }
+
+  get displayName(): string {
+    return this.authService.getDisplayName();
+  }
 
   toggleMobileMenu(): void {
     this.isMobileMenuOpen = !this.isMobileMenuOpen;
@@ -18,5 +34,30 @@ export class NavbarComponent {
 
   closeMobileMenu(): void {
     this.isMobileMenuOpen = false;
+    this.isUserMenuOpen = false;
+  }
+
+  toggleUserMenu(event: Event): void {
+    event.stopPropagation();
+    this.isUserMenuOpen = !this.isUserMenuOpen;
+  }
+
+  @HostListener('document:click')
+  onDocumentClick(): void {
+    this.isUserMenuOpen = false;
+  }
+
+  login(): void {
+    this.closeMobileMenu();
+    this.authService.login();
+  }
+
+  logout(): void {
+    this.closeMobileMenu();
+    this.authService.logout();
+  }
+
+  dismissNotice(): void {
+    this.authService.clearNotice();
   }
 }

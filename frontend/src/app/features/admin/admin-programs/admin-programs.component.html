@@ -1,0 +1,72 @@
+<div class="admin-page">
+  <div class="container">
+    <div class="admin-header">
+      <div>
+        <span class="admin-badge">Admin Operations</span>
+        <h1>Mentorship Programs Manager</h1>
+        <p>Create, publish/unpublish, and manage TechCounsel tracks (`/api/v1/admin/programs`).</p>
+      </div>
+      <a routerLink="/" class="btn btn-outline">Back to Site</a>
+    </div>
+
+    <div class="alert success" *ngIf="statusMessage">{{ statusMessage }}</div>
+    <div class="alert error" *ngIf="errorMessage">{{ errorMessage }}</div>
+
+    <!-- Quick Create Card -->
+    <section class="admin-card">
+      <h2>Add Mentorship Program</h2>
+      <form (ngSubmit)="createProgram()" class="create-grid">
+        <div class="field">
+          <label>Title</label>
+          <input type="text" [(ngModel)]="newProgram.title" name="title" placeholder="e.g. System Design Accelerator" required>
+        </div>
+        <div class="field">
+          <label>Category</label>
+          <select [(ngModel)]="newProgram.category" name="category">
+            <option value="FIRST_IT_JOB">FIRST_IT_JOB</option>
+            <option value="JOB_SWITCH">JOB_SWITCH</option>
+            <option value="CAREER_GROWTH">CAREER_GROWTH</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Price ({{ newProgram.currency }})</label>
+          <input type="number" [(ngModel)]="newProgram.price" name="price" min="0">
+        </div>
+        <div class="field">
+          <label>Duration (Weeks)</label>
+          <input type="number" [(ngModel)]="newProgram.durationInWeeks" name="duration" min="1">
+        </div>
+        <div class="field full">
+          <label>Description</label>
+          <textarea [(ngModel)]="newProgram.description" name="description" rows="2" placeholder="Program summary..."></textarea>
+        </div>
+        <div class="field actions full">
+          <label class="checkbox-label">
+            <input type="checkbox" [(ngModel)]="newProgram.published" name="published"> Published immediately
+          </label>
+          <button type="submit" class="btn btn-primary">Create Program</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Program List -->
+    <section class="admin-card">
+      <h2>All Programs</h2>
+      <p *ngIf="isLoading">Loading programs...</p>
+      <div class="program-row" *ngFor="let p of programs">
+        <div class="row-info">
+          <strong>#{{ p.id }} · {{ p.title }}</strong>
+          <span>{{ p.category }} · {{ p.durationInWeeks }} weeks · {{ p.currency }} {{ p.price }}</span>
+        </div>
+        <div class="row-actions">
+          <button type="button" class="btn btn-outline btn-sm" (click)="togglePublish(p.id)">
+            Toggle Publish
+          </button>
+          <button type="button" class="btn btn-outline btn-sm danger" (click)="deleteProgram(p.id)">
+            Delete
+          </button>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>

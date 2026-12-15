@@ -16,6 +16,7 @@ export interface ApiResponse<T> {
 })
 export class ProgramService {
   private readonly apiUrl = `${environment.apiUrl}/api/v1/programs`;
+  private readonly adminApiUrl = `${environment.apiUrl}/api/v1/admin/programs`;
 
   constructor(private http: HttpClient) {}
 
@@ -35,6 +36,30 @@ export class ProgramService {
   getProgramById(id: number): Observable<Program> {
     return this.http.get<any>(`${this.apiUrl}/${id}`).pipe(
       map(res => (res && res.data) ? res.data : res)
+    );
+  }
+
+  getAllAdminPrograms(): Observable<Program[]> {
+    return this.http.get<any>(this.adminApiUrl).pipe(
+      map(res => (res && res.data) ? res.data : (Array.isArray(res) ? res : []))
+    );
+  }
+
+  createProgram(payload: Partial<Program> & { published?: boolean }): Observable<Program> {
+    return this.http.post<any>(this.adminApiUrl, payload).pipe(
+      map(res => (res && res.data) ? res.data : res)
+    );
+  }
+
+  togglePublishStatus(id: number): Observable<void> {
+    return this.http.patch<any>(`${this.adminApiUrl}/${id}/publish`, {}).pipe(
+      map(() => void 0)
+    );
+  }
+
+  deleteProgram(id: number): Observable<void> {
+    return this.http.delete<any>(`${this.adminApiUrl}/${id}`).pipe(
+      map(() => void 0)
     );
   }
 }

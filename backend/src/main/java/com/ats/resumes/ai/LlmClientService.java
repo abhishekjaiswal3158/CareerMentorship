@@ -83,7 +83,8 @@ public class LlmClientService {
         try {
             outcome = switch (provider.toUpperCase(Locale.ROOT)) {
                 case "GEMINI" -> callGeminiWithRetry(systemPrompt, userPrompt);
-                case "OPENAI" -> callOpenAi(systemPrompt, userPrompt);
+                case "MISTRAL" -> callMistralWithRetry(systemPrompt, userPrompt);
+                case "OPENAI" -> callOpenAiWithRetry(systemPrompt, userPrompt);
                 case "OLLAMA" -> callOllama(systemPrompt, userPrompt);
                 default -> new LlmCallOutcome(Optional.empty(), "Unsupported AI provider: " + provider);
             };
@@ -164,9 +165,11 @@ public class LlmClientService {
         boolean hasMistralKey = !resolveMistralApiKey().isBlank();
 
         if ("AUTO".equalsIgnoreCase(configured)) {
-            if (hasKey) {
-                String trimmedKey = aiProperties.getApiKey().trim();
-                return (trimmedKey.startsWith("AIza") || trimmedKey.startsWith("AQ.")) ? "GEMINI" : "OPENAI";
+            if (hasGenericKey) {
+                return isGeminiKeyFormat(aiProperties.getApiKey()) ? "GEMINI" : "OPENAI";
+            }
+            if (hasMistralKey) {
+                return "MISTRAL";
             }
             return "DISABLED";
         }
@@ -620,11 +623,17 @@ public class LlmClientService {
             .body(body)
             .retrieve()
             .body(String.class);
+    }
 
-        Optional<String> extracted = extractOpenAiText(response).map(LlmClientService::stripMarkdownCodeFences);
-        return extracted
-            .map(text -> new LlmCallOutcome(Optional.of(new LlmResult(text, "OPENAI", model)), null))
-            .orElseGet(() -> new LlmCallOutcome(Optional.empty(), "OpenAI returned an empty response."));
+    private String summarizeChatCompletionHttpError(String providerLabel, String envHint, int statusCode, String model) {
+        return switch (statusCode) {
+            case 429 -> providerLabel + " rate limit / quota reached (429) for " + model + ". Showing deterministic ATS rubric results.";
+            case 402 -> providerLabel + " billing / API plan required (402). Activate a plan (e.g., free Experiment plan via phone verification or add credits) in your provider console.";
+            case 401, 403 -> providerLabel + " API key was rejected (" + statusCode + "). Check " + envHint + " in backend/.env.";
+            case 404 -> "Configured " + providerLabel + " model (" + model + ") is unavailable (404). Check " + envHint + " in backend/.env.";
+            case 500, 502, 503, 504 -> providerLabel + " (" + model + ") is experiencing temporary high demand (" + statusCode + "). Showing deterministic ATS rubric results — please retry in a moment.";
+            default -> providerLabel + " returned HTTP " + statusCode + ". Showing deterministic ATS rubric results.";
+        };
     }
 
     private LlmCallOutcome callOllama(String systemPrompt, String userPrompt) {

@@ -1,5 +1,6 @@
 package com.ats.resumes.entity;
 
+import com.ats.auth.entity.UserAccount;
 import com.ats.programs.entity.Program;
 import jakarta.persistence.*;
 import lombok.*;
@@ -56,6 +57,10 @@ public class ResumeAssessment {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "recommended_program_id")
     private Program recommendedProgram;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id")
+    private UserAccount user;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;

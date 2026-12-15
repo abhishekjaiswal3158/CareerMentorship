@@ -24,13 +24,61 @@
       <li>
         <a routerLink="/" fragment="testimonials" (click)="closeMobileMenu()">Mentors</a>
       </li>
-      <li>
-        <a href="javascript:void(0)" class="navbar__login-link" (click)="closeMobileMenu()">Login</a>
+      <li *ngIf="account$ | async">
+        <a routerLink="/my-assessments" routerLinkActive="active" (click)="closeMobileMenu()">My Assessments</a>
+      </li>
+      <li *ngIf="(profile$ | async)?.admin">
+        <a routerLink="/admin/programs" routerLinkActive="active" (click)="closeMobileMenu()">Admin</a>
       </li>
     </ul>
 
-    <!-- CTA Button -->
+    <!-- CTA & Auth Actions -->
     <div class="navbar__actions">
+      <ng-container *ngIf="account$ | async as account; else guestAuthDesktop">
+        <div class="navbar__user-menu-wrap">
+          <button
+            type="button"
+            class="navbar__user-pill"
+            (click)="toggleUserMenu($event)"
+            [attr.aria-expanded]="isUserMenuOpen"
+          >
+            <span class="navbar__avatar">{{ initials }}</span>
+            <span class="navbar__user-name">{{ displayName }}</span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <polyline points="6 9 12 15 18 9"/>
+            </svg>
+          </button>
+
+          <div class="navbar__user-dropdown" *ngIf="isUserMenuOpen" (click)="$event.stopPropagation()">
+            <div class="navbar__dropdown-header">
+              <strong>{{ displayName }}</strong>
+              <span>{{ (profile$ | async)?.email || account.username }}</span>
+              <span class="navbar__role-badge" *ngIf="(profile$ | async)?.admin">Admin</span>
+            </div>
+            <a routerLink="/my-assessments" class="navbar__dropdown-item" (click)="closeMobileMenu()">
+              My Saved Assessments
+            </a>
+            <a
+              *ngIf="(profile$ | async)?.admin"
+              routerLink="/admin/programs"
+              class="navbar__dropdown-item"
+              (click)="closeMobileMenu()"
+            >
+              Manage Programs (Admin)
+            </a>
+            <button type="button" class="navbar__dropdown-item danger" (click)="logout()">
+              Sign Out
+            </button>
+          </div>
+        </div>
+      </ng-container>
+
+      <ng-template #guestAuthDesktop>
+        <button type="button" class="btn btn-outline navbar__login-btn" (click)="login()">
+          Login
+        </button>
+      </ng-template>
+
       <a routerLink="/" fragment="resume-checker" class="btn btn-primary navbar__cta" (click)="closeMobileMenu()">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
@@ -51,6 +99,14 @@
     </button>
   </div>
 
+  <!-- Auth Config / Status Banner -->
+  <div class="navbar__auth-notice" *ngIf="authNotice$ | async as notice">
+    <div class="container navbar__auth-notice-inner">
+      <span>{{ notice }}</span>
+      <button type="button" class="navbar__notice-close" (click)="dismissNotice()" aria-label="Dismiss notice">✕</button>
+    </div>
+  </div>
+
   <!-- Mobile Menu -->
   <div class="navbar__mobile-menu" [class.open]="isMobileMenuOpen">
     <ul class="navbar__mobile-links">
@@ -66,9 +122,20 @@
       <li>
         <a routerLink="/" fragment="testimonials" (click)="closeMobileMenu()">Mentors</a>
       </li>
-      <li>
-        <a href="javascript:void(0)" (click)="closeMobileMenu()">Login</a>
+      <li *ngIf="account$ | async">
+        <a routerLink="/my-assessments" (click)="closeMobileMenu()">My Saved Assessments</a>
       </li>
+      <li *ngIf="(profile$ | async)?.admin">
+        <a routerLink="/admin/programs" (click)="closeMobileMenu()">Manage Programs (Admin)</a>
+      </li>
+      <li *ngIf="account$ | async; else guestAuthMobile">
+        <a href="javascript:void(0)" (click)="logout()">Sign Out ({{ displayName }})</a>
+      </li>
+      <ng-template #guestAuthMobile>
+        <li>
+          <a href="javascript:void(0)" (click)="login()">Login / Sign Up</a>
+        </li>
+      </ng-template>
     </ul>
     <div class="navbar__mobile-cta">
       <a routerLink="/" fragment="resume-checker" class="btn btn-primary btn-block" (click)="closeMobileMenu()">Check My Resume</a>

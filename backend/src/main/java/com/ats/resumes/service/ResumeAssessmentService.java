@@ -1,5 +1,6 @@
 package com.ats.resumes.service;
 
+import com.ats.auth.entity.UserAccount;
 import com.ats.common.exception.ResourceNotFoundException;
 import com.ats.programs.dto.ProgramSummaryDto;
 import com.ats.programs.entity.Program;
@@ -53,6 +54,11 @@ public class ResumeAssessmentService {
 
     @Transactional
     public ResumeAssessmentResponseDto assessResume(MultipartFile file, String targetRole, String customJobDescription) {
+        return assessResume(file, targetRole, customJobDescription, null);
+    }
+
+    @Transactional
+    public ResumeAssessmentResponseDto assessResume(MultipartFile file, String targetRole, String customJobDescription, UserAccount user) {
         final String effectiveRole = (targetRole == null || targetRole.isBlank())
             ? "Full Stack Developer"
             : targetRole;
@@ -116,6 +122,7 @@ public class ResumeAssessmentService {
             .completenessScore(finalResult.completenessScore())
             .feedbackJson(feedbackJson)
             .recommendedProgram(recommendedProgram)
+            .user(user)
             .build();
         assessment = assessmentRepository.save(assessment);
 
