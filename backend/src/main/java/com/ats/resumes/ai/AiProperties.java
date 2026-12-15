@@ -19,7 +19,7 @@ public class AiProperties {
     private String baseUrl = "";
     private int timeoutMs = 25000;
     private int maxOutputTokens = 4096;
-    private int maxRetries = 2;
+    private int maxRetries = 10;
     private long retryDelayMs = 800;
 
     // Local Ollama configuration
