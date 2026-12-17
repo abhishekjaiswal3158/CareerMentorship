@@ -48,3 +48,5 @@ frontend/yarn-error.log*
 .springBeans
 .sts4-cache
 
+# Slingshot
+.slingshot/
