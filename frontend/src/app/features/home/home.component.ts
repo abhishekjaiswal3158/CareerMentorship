@@ -338,6 +338,9 @@ export class HomeComponent implements OnInit, AfterViewChecked {
     this.chatbotService.sendMessage(currentMessage, this.chatSessionId).subscribe({
       next: (response) => {
         this.chatMessages.push({ role: 'bot', text: response.reply });
+        if (response.sessionId) {
+          this.chatSessionId = response.sessionId;
+        }
         this.shouldScrollToBottom = true;
         this.isChatSending = false;
       },
@@ -358,7 +361,23 @@ export class HomeComponent implements OnInit, AfterViewChecked {
   }
 
   formatChatText(text: string): string {
-    return (text || '')
+    let formattedText = (text || '')
+      .replace(/```(?:json)?/gi, '')
+      .replace(/\\r\\n/g, '\n')
+      .replace(/\\n/g, '\n')
+      .replace(/\\t/g, '\t')
+      .trim();
+
+    if (formattedText.startsWith('{') || formattedText.startsWith('[')) {
+      try {
+        const parsed: unknown = JSON.parse(formattedText);
+        formattedText = this.formatJsonForChat(parsed);
+      } catch {
+        // Keep malformed responses visible as plain text rather than hiding them.
+      }
+    }
+
+    return formattedText
       .replace(/\*\*(.*?)\*\*/g, '$1')
       .replace(/\*(.*?)\*/g, '$1')
       .replace(/__(.*?)__/g, '$1')
@@ -366,6 +385,63 @@ export class HomeComponent implements OnInit, AfterViewChecked {
       .replace(/\r\n/g, '\n')
       .replace(/\n\s*[-*+]\s+/g, '\n')
       .trim();
+  }
+
+  private formatJsonForChat(value: unknown, depth = 0, fieldName?: string): string {
+    if (Array.isArray(value)) {
+      return value
+        .map(item => this.formatJsonForChat(item, depth, fieldName))
+        .filter(Boolean)
+        .join('\n');
+    }
+
+    if (value !== null && typeof value === 'object') {
+      return Object.entries(value as Record<string, unknown>)
+        .map(([key, child]) => {
+          if (['response', 'suggestion', 'data', 'result'].includes(key.toLowerCase())) {
+            return this.formatJsonForChat(child, depth, fieldName);
+          }
+
+          if (child !== null && typeof child === 'object') {
+            const heading = this.readableChatLabel(key);
+            const content = this.formatJsonForChat(child, depth + 1, key);
+            return content ? `${heading}\n${content}` : '';
+          }
+
+          if (child === null || child === undefined) {
+            return '';
+          }
+
+          const label = this.readableChatLabel(key || fieldName || 'Option');
+          const displayValue = typeof child === 'boolean' ? (child ? 'Yes' : 'No') : String(child);
+          return `${'  '.repeat(depth)}- ${label}: ${displayValue}`;
+        })
+        .filter(Boolean)
+        .join('\n');
+    }
+
+    return value === null || value === undefined ? '' : String(value);
+  }
+
+  private readableChatLabel(key: string): string {
+    const knownLabels: Record<string, string> = {
+      ifswitchingcompaniesorroles: 'If switching companies or roles',
+      ifseekinghigherlevelroles: 'If seeking higher-level roles',
+      iffirstit_job: 'If this is your first IT job',
+      next_step: 'Next step',
+      for_clarification: 'To confirm the best fit'
+    };
+    const knownLabel = knownLabels[key.toLowerCase()];
+    if (knownLabel) {
+      return knownLabel;
+    }
+
+    return key
+      .replace(/([a-z])([A-Z])/g, '$1 $2')
+      .replace(/[_-]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .replace(/\b\w/g, character => character.toUpperCase());
   }
 }
 
