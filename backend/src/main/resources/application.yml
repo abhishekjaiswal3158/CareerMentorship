@@ -34,7 +34,7 @@ spring:
       chat: none
       embedding: mistral
     mistralai:
-      api-key: ${MISTRAL_API_KEY:}
+      api-key: ${MISTRAL_API_KEY:mstrl_e235htXBhwFQQFy9F8hQidOpB4MiXQbz_3ES4as}
       embedding:
         options:
           model: mistral-embed
@@ -68,23 +68,15 @@ app:
     base-url: ${AI_BASE_URL:}
     timeout-ms: ${AI_TIMEOUT_MS:25000}
     max-output-tokens: ${AI_MAX_TOKENS:4096}
-    max-retries: ${AI_MAX_RETRIES:2}
+    max-retries: ${AI_MAX_RETRIES:10}
     retry-delay-ms: ${AI_RETRY_DELAY_MS:800}
     ollama-model: ${OLLAMA_MODEL:llama3.1:latest}
     ollama-base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
     ollama-timeout-ms: ${OLLAMA_TIMEOUT_MS:90000}
-    mistral-api-key: ${MISTRAL_API_KEY:}
-    mistral-model: ${MISTRAL_MODEL:mistral-small-latest}
+    mistral-api-key: ${MISTRAL_API_KEY:mstrl_e235htXBhwFQQFy9F8hQidOpB4MiXQbz_3ES4as}
+    mistral-model: ${MISTRAL_MODEL:ministral-8b-latest}
     mistral-base-url: ${MISTRAL_BASE_URL:https://api.mistral.ai/v1/chat/completions}
     log-prompts: ${AI_LOG_PROMPTS:false}
-
-  whatsapp:
-    enabled: ${WHATSAPP_ENABLED:false}
-    api-version: ${WHATSAPP_API_VERSION:v19.0}
-    phone-number-id: ${WHATSAPP_PHONE_NUMBER_ID:}
-    access-token: ${WHATSAPP_ACCESS_TOKEN:}
-    app-secret: ${WHATSAPP_APP_SECRET:}
-    verify-token: ${WHATSAPP_VERIFY_TOKEN:}
 
 logging:
   level:
@@ -131,8 +123,8 @@ app:
     ollama-model: ${OLLAMA_MODEL:llama3.1:latest}
     ollama-base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
     ollama-timeout-ms: ${OLLAMA_TIMEOUT_MS:90000}
-    mistral-api-key: ${MISTRAL_API_KEY:}
-    mistral-model: ${MISTRAL_MODEL:mistral-small-latest}
+    mistral-api-key: ${MISTRAL_API_KEY:mstrl_e235htXBhwFQQFy9F8hQidOpB4MiXQbz_3ES4as}
+    mistral-model: ${MISTRAL_MODEL:ministral-8b-latest}
     mistral-base-url: ${MISTRAL_BASE_URL:https://api.mistral.ai/v1/chat/completions}
     log-prompts: ${AI_LOG_PROMPTS:false}
 
