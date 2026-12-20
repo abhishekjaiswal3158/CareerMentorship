@@ -2,8 +2,8 @@ server:
   port: ${SERVER_PORT:8080}
 
 spring:
-#  profiles:
-#    active: ${SPRING_PROFILES_ACTIVE:postgres}
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:postgres}
   application:
     name: career-mentorship-platform
 
@@ -13,15 +13,15 @@ spring:
       - optional:file:backend/.env[.properties]
 
   datasource:
-    url: jdbc:postgresql://localhost:5432/ats_db
-    username: postgres
-    password: 12345
+    url: ${DB_URL:jdbc:postgresql://localhost:5434/ats_db}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:}
     driver-class-name: org.postgresql.Driver
     hikari:
-      maximum-pool-size: 10
-      minimum-idle: 5
-      idle-timeout: 30000
-      connection-timeout: 30000
+      maximum-pool-size: ${DB_POOL_MAX_SIZE:10}
+      minimum-idle: ${DB_POOL_MIN_IDLE:5}
+      idle-timeout: ${DB_IDLE_TIMEOUT_MS:30000}
+      connection-timeout: ${DB_CONNECTION_TIMEOUT_MS:30000}
 
   jpa:
     show-sql: false
@@ -34,16 +34,16 @@ spring:
       chat: none
       embedding: mistral
     mistralai:
-      api-key: ${MISTRAL_API_KEY:mstrl_e235htXBhwFQQFy9F8hQidOpB4MiXQbz_3ES4as}
+      api-key: ${MISTRAL_API_KEY:}
       embedding:
         options:
-          model: mistral-embed
+          model: ${MISTRAL_EMBEDDING_MODEL:mistral-embed}
     vectorstore:
       pgvector:
-        initialize-schema: true
-        dimensions: 1024
-        index-type: HNSW
-        distance-type: COSINE_DISTANCE
+        initialize-schema: ${PGVECTOR_INITIALIZE_SCHEMA:true}
+        dimensions: ${PGVECTOR_DIMENSIONS:1024}
+        index-type: ${PGVECTOR_INDEX_TYPE:HNSW}
+        distance-type: ${PGVECTOR_DISTANCE_TYPE:COSINE_DISTANCE}
 
 app:
   auth:
@@ -73,15 +73,15 @@ app:
     ollama-model: ${OLLAMA_MODEL:llama3.1:latest}
     ollama-base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
     ollama-timeout-ms: ${OLLAMA_TIMEOUT_MS:90000}
-    mistral-api-key: ${MISTRAL_API_KEY:mstrl_e235htXBhwFQQFy9F8hQidOpB4MiXQbz_3ES4as}
+    mistral-api-key: ${MISTRAL_API_KEY:}
     mistral-model: ${MISTRAL_MODEL:ministral-8b-latest}
     mistral-base-url: ${MISTRAL_BASE_URL:https://api.mistral.ai/v1/chat/completions}
     log-prompts: ${AI_LOG_PROMPTS:false}
 
 logging:
   level:
-    com.ats: DEBUG
-    org.springframework.web: INFO
+    com.ats: ${LOG_LEVEL_ATS:DEBUG}
+    org.springframework.web: ${LOG_LEVEL_SPRING_WEB:INFO}
 
 ---
 # Local Postgres + pgvector (use this one for the chatbot / RAG)
@@ -92,7 +92,7 @@ spring:
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5434/ats_db}
     username: ${DB_USERNAME:postgres}
-    password: ${DB_PASSWORD:12345}
+    password: ${DB_PASSWORD:}
     driver-class-name: org.postgresql.Driver
   jpa:
     hibernate:
@@ -123,7 +123,7 @@ app:
     ollama-model: ${OLLAMA_MODEL:llama3.1:latest}
     ollama-base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
     ollama-timeout-ms: ${OLLAMA_TIMEOUT_MS:90000}
-    mistral-api-key: ${MISTRAL_API_KEY:mstrl_e235htXBhwFQQFy9F8hQidOpB4MiXQbz_3ES4as}
+    mistral-api-key: ${MISTRAL_API_KEY:}
     mistral-model: ${MISTRAL_MODEL:ministral-8b-latest}
     mistral-base-url: ${MISTRAL_BASE_URL:https://api.mistral.ai/v1/chat/completions}
     log-prompts: ${AI_LOG_PROMPTS:false}
@@ -197,7 +197,7 @@ spring:
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/ats_db}
     username: ${DB_USERNAME:postgres}
-    password: ${DB_PASSWORD:12345}
+    password: ${DB_PASSWORD:}
     driver-class-name: org.postgresql.Driver
   jpa:
     show-sql: false
