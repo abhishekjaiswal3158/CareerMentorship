@@ -13,6 +13,13 @@ export class ProgramCardComponent {
   @Input({ required: true }) program!: Program;
   @Output() viewDetails = new EventEmitter<Program>();
 
+  get categoryLabel(): string {
+    return (this.program?.category ?? '')
+      .split('_')
+      .map(word => (word === 'IT' ? word : word.charAt(0) + word.slice(1).toLowerCase()))
+      .join(' ');
+  }
+
   get formattedPrice(): string {
     return new Intl.NumberFormat('en-IN', {
       style: 'currency',
@@ -22,20 +29,20 @@ export class ProgramCardComponent {
     }).format(this.program.price);
   }
 
+  /** Ends the text at a natural pause. The list from the server may already be cut mid-word. */
   get truncatedDescription(): string {
-    if (this.program.description.length > 120) {
-      return this.program.description.substring(0, 120) + '...';
+    const text = this.program.description;
+    if (text.length <= 120 && !text.endsWith('...')) {
+      return text;
     }
-    return this.program.description;
+    const short = text.slice(0, 120);
+    const pause = Math.max(short.lastIndexOf('. '), short.lastIndexOf(', '));
+    return pause > 60 ? short.slice(0, pause) + '.' : short.replace(/[\s,.]+\S*$/, '') + '…';
   }
 
   get durationLabel(): string {
     const weeks = this.program.durationInWeeks;
-    if (weeks >= 4) {
-      const months = Math.round(weeks / 4);
-      return months === 1 ? '1 Month' : `${months} Months`;
-    }
-    return weeks === 1 ? '1 Week' : `${weeks} Weeks`;
+    return weeks === 1 ? '1 week' : `${weeks} weeks`;
   }
 
   onViewDetails(): void {

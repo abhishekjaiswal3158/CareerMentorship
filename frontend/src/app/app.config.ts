@@ -1,5 +1,10 @@
 import { APP_INITIALIZER, ApplicationConfig } from '@angular/core';
-import { provideRouter, withComponentInputBinding } from '@angular/router';
+import {
+  provideRouter,
+  withComponentInputBinding,
+  withInMemoryScrolling,
+  withRouterConfig
+} from '@angular/router';
 import { provideHttpClient, withFetch, withInterceptors } from '@angular/common/http';
 import { provideAnimations } from '@angular/platform-browser/animations';
 import {
@@ -23,7 +28,13 @@ export function initializeAuthFactory(authService: AuthService): () => Promise<v
 
 export const appConfig: ApplicationConfig = {
   providers: [
-    provideRouter(routes, withComponentInputBinding()),
+    provideRouter(
+      routes,
+      withComponentInputBinding(),
+      withInMemoryScrolling({ anchorScrolling: 'enabled', scrollPositionRestoration: 'enabled' }),
+      // Lets a section link scroll again when its address is already open
+      withRouterConfig({ onSameUrlNavigation: 'reload' })
+    ),
     provideHttpClient(withFetch(), withInterceptors([authInterceptor])),
     provideAnimations(),
     {

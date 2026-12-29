@@ -8,17 +8,24 @@
           <li class="separator">/</li>
           <li><a routerLink="/" fragment="programs">Programs</a></li>
           <li class="separator">/</li>
-          <li class="current" aria-current="page">{{ program?.title || 'Program Details' }}</li>
+          <li class="current" aria-current="page">{{ program?.title || 'Program details' }}</li>
         </ol>
       </nav>
+      <div class="program-header" *ngIf="!isLoading && program">
+        <div class="badges">
+          <span class="category-badge">{{ categoryLabel }}</span>
+          <span class="duration-badge">{{ program.durationInWeeks }} weeks</span>
+        </div>
+        <h1 class="program-title">{{ program.title }}</h1>
+      </div>
     </div>
   </div>
 
-  <main class="container page-content">
+  <div class="container page-content">
     <!-- Loading State -->
     <div class="state-card" *ngIf="isLoading">
       <div class="spinner"></div>
-      <p>Loading program details...</p>
+      <p>Loading program</p>
     </div>
 
     <!-- Error State -->
@@ -28,30 +35,22 @@
         <line x1="12" y1="8" x2="12" y2="12"></line>
         <line x1="12" y1="16" x2="12.01" y2="16"></line>
       </svg>
-      <h2>Program Not Found</h2>
+      <h2>Program not found</h2>
       <p>{{ errorMessage }}</p>
-      <a routerLink="/" class="btn btn-primary">Return to Homepage</a>
+      <a routerLink="/" class="btn btn-primary">Go to homepage</a>
     </div>
 
     <!-- Program Content -->
     <div class="program-layout" *ngIf="!isLoading && program">
       <!-- Main Details Column -->
       <div class="program-main">
-        <div class="program-header">
-          <div class="badges">
-            <span class="category-badge">{{ program.category.replace('_', ' ') }}</span>
-            <span class="duration-badge">{{ program.durationInWeeks }} Weeks Full Track</span>
-          </div>
-          <h1 class="program-title">{{ program.title }}</h1>
-        </div>
-
         <section class="content-section">
-          <h2>About This Mentorship Program</h2>
+          <h2>About this program</h2>
           <p class="description">{{ program.description }}</p>
         </section>
 
         <section class="content-section" *ngIf="parsedDeliverables.length > 0">
-          <h2>Key Deliverables & Outcomes</h2>
+          <h2>What you get</h2>
           <div class="deliverables-grid">
             <div class="deliverable-item" *ngFor="let item of parsedDeliverables">
               <span class="icon">
@@ -65,7 +64,7 @@
         </section>
 
         <section class="content-section" *ngIf="parsedFaqs.length > 0">
-          <h2>Frequently Asked Questions</h2>
+          <h2>Common questions</h2>
           <div class="faqs-list">
             <div class="faq-card" *ngFor="let faq of parsedFaqs">
               <h3 class="faq-q">{{ faq.question }}</h3>
@@ -79,9 +78,9 @@
       <aside class="program-sidebar">
         <div class="pricing-card">
           <div class="price-header">
-            <span class="label">Total Program Fee</span>
+            <span class="label">Program fee</span>
             <span class="price">{{ formattedPrice }}</span>
-            <span class="subtext">Transparent one-time fee • No hidden charges</span>
+            <span class="subtext">One-time fee, no hidden charges</span>
           </div>
 
           <div class="highlights">
@@ -90,14 +89,14 @@
                 <circle cx="12" cy="12" r="10"></circle>
                 <polyline points="12 6 12 12 16 14"></polyline>
               </svg>
-              <span>{{ program.durationInWeeks }} Weeks Guided Mentorship</span>
+              <span>{{ program.durationInWeeks }} weeks of guided mentorship</span>
             </div>
             <div class="highlight-item">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
                 <circle cx="12" cy="7" r="4"></circle>
               </svg>
-              <span>1-on-1 Sessions with Senior Tech Mentors</span>
+              <span>One-on-one sessions with senior tech mentors</span>
             </div>
             <div class="highlight-item">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -106,22 +105,22 @@
                 <line x1="16" y1="13" x2="8" y2="13"></line>
                 <line x1="16" y1="17" x2="8" y2="17"></line>
               </svg>
-              <span>Full Resume Re-write & ATS Optimization</span>
+              <span>Full resume rewrite</span>
             </div>
           </div>
 
           <div class="cta-actions">
-            <button class="btn btn-primary btn-block">Enroll Now</button>
-            <button class="btn btn-outline btn-block">Request Free Counselling Call</button>
+            <button class="btn btn-primary btn-block">Enroll now</button>
+            <button class="btn btn-outline btn-block">Request free counselling call</button>
           </div>
 
           <p class="money-back">
-            🛡️ 7-Day Money Back Guarantee if you are not fully satisfied with your first session.
+            7-day money back guarantee if you are not fully satisfied with your first session.
           </p>
         </div>
       </aside>
     </div>
-  </main>
+  </div>
 
   <app-footer></app-footer>
 </div>

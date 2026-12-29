@@ -1,4 +1,4 @@
-import { Component, Input, Output, EventEmitter } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, EventEmitter, HostListener, Input, OnDestroy, Output, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { Program } from '../../../../core/models/program.model';
@@ -10,9 +10,22 @@ import { Program } from '../../../../core/models/program.model';
   templateUrl: './program-detail-dialog.component.html',
   styleUrl: './program-detail-dialog.component.scss'
 })
-export class ProgramDetailDialogComponent {
+export class ProgramDetailDialogComponent implements AfterViewInit, OnDestroy {
+  @ViewChild('closeButton') private closeButton?: ElementRef<HTMLButtonElement>;
+  @ViewChild('panel') private panel?: ElementRef<HTMLElement>;
+  private readonly openedFrom = document.activeElement as HTMLElement | null;
+
   @Input({ required: true }) program!: Program;
+  @Input() isLoading = false;
+  @Input() loadFailed = false;
   @Output() closeDialog = new EventEmitter<void>();
+
+  get categoryLabel(): string {
+    return (this.program?.category ?? '')
+      .split('_')
+      .map(word => (word === 'IT' ? word : word.charAt(0) + word.slice(1).toLowerCase()))
+      .join(' ');
+  }
 
   get formattedPrice(): string {
     return new Intl.NumberFormat('en-IN', {
@@ -46,6 +59,40 @@ export class ProgramDetailDialogComponent {
       // fallback
     }
     return [];
+  }
+
+  ngAfterViewInit(): void {
+    document.body.style.overflow = 'hidden';
+    this.closeButton?.nativeElement.focus();
+  }
+
+  ngOnDestroy(): void {
+    document.body.style.overflow = '';
+    this.openedFrom?.focus({ preventScroll: true });
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscape(): void {
+    this.onClose();
+  }
+
+  /** Keeps Tab inside the box while it is open. */
+  @HostListener('document:keydown.tab', ['$event'])
+  @HostListener('document:keydown.shift.tab', ['$event'])
+  onTab(event: KeyboardEvent): void {
+    const items = this.panel?.nativeElement.querySelectorAll<HTMLElement>('a[href], button:not([disabled])');
+    if (!items?.length) {
+      return;
+    }
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
   }
 
   onClose(): void {

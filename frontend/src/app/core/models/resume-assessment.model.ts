@@ -46,9 +46,12 @@ export interface ResumeAssessment {
   createdAt: string;
 }
 
-export interface AiStatus {
-  aiEnabled: boolean;
-  aiConfigured: boolean;
-  provider: string;
-  model: string;
+/** The few details of the last result that the home page card shows. */
+export interface LatestResult {
+  id: number;
+  fileName: string;
+  overallScore: number;
+  passing: boolean;
+  bars: { name: string; percentage: number }[];
+  recommendedTitle?: string;
 }

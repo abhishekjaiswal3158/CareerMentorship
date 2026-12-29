@@ -51,6 +51,13 @@ export class ProgramDetailPageComponent implements OnInit {
     });
   }
 
+  get categoryLabel(): string {
+    return (this.program?.category ?? '')
+      .split('_')
+      .map(word => (word === 'IT' ? word : word.charAt(0) + word.slice(1).toLowerCase()))
+      .join(' ');
+  }
+
   get formattedPrice(): string {
     return new Intl.NumberFormat('en-IN', {
       style: 'currency',

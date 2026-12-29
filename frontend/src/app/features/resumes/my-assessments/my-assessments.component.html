@@ -2,18 +2,17 @@
   <div class="container">
     <div class="page-header">
       <div>
-        <span class="badge-tag">Personal Workspace</span>
-        <h1>My Saved Resume Assessments</h1>
+        <h1>My resume reports</h1>
         <p *ngIf="profile">Signed in as <strong>{{ profile.displayName }}</strong> ({{ profile.email || profile.subject }})</p>
       </div>
       <a routerLink="/" fragment="resume-checker" class="btn btn-primary">
-        Analyze New Resume
+        Check a new resume
       </a>
     </div>
 
     <div class="state-card" *ngIf="isLoading">
       <div class="spinner"></div>
-      <p>Loading your assessment history...</p>
+      <p>Loading your reports</p>
     </div>
 
     <div class="state-card error" *ngIf="!isLoading && errorMessage">
@@ -21,9 +20,9 @@
     </div>
 
     <div class="state-card empty" *ngIf="!isLoading && !errorMessage && assessments.length === 0">
-      <h3>No saved assessments yet</h3>
-      <p>Upload a resume while signed in to keep track of your ATS score progress over time.</p>
-      <a routerLink="/" fragment="resume-checker" class="btn btn-primary">Upload Your First Resume</a>
+      <h3>No saved reports yet</h3>
+      <p>Upload a resume while signed in to see how your score changes over time.</p>
+      <a routerLink="/" fragment="resume-checker" class="btn btn-primary">Upload your first resume</a>
     </div>
 
     <div class="history-grid" *ngIf="!isLoading && assessments.length > 0">
@@ -35,15 +34,15 @@
 
         <div class="card-body">
           <h3>{{ item.fileName }}</h3>
-          <p class="role">Target Role: <strong>{{ item.targetRole }}</strong></p>
+          <p class="role">Target role: <strong>{{ item.targetRole }}</strong></p>
           <p class="meta" *ngIf="item.recommendedProgramTitle">
-            Recommended Track: {{ item.recommendedProgramTitle }}
+            Suggested program: {{ item.recommendedProgramTitle }}
           </p>
           <p class="meta">{{ item.createdAt | date:'medium' }}</p>
         </div>
 
         <a [routerLink]="['/assessments', item.id]" class="btn btn-outline btn-sm">
-          View Report
+          View report
         </a>
       </article>
     </div>

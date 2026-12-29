@@ -1,248 +1,160 @@
 <div class="home-page">
-  <!-- 1. Hero Section -->
-  <section class="hero-section">
-    <div class="container hero-container">
-      <div class="hero-content">
-        <span class="hero-badge">
-          <span class="pulse-dot"></span>
-          AI-Powered IT Career Mentorship & ATS Assessment
-        </span>
-        <h1 class="hero-title">
-          Build Your Next <span class="gradient-text">Career Move</span> with Proven Mentorship.
-        </h1>
-        <p class="hero-subtitle">
-          Optimize your resume for modern ATS systems, master high-stakes technical interviews, and learn directly from top tech engineering leaders.
+  <!-- 1. Hero with the Instant ATS Diagnostic box (FR-001, FR-002) -->
+  <section class="hero">
+    <div class="container hero__grid">
+      <div class="hero__copy">
+        <h1>Build your next career move with proven mentorship</h1>
+        <p class="hero__lead">
+          Start with your resume. See how it scores for your target IT role and what to fix first,
+          then work with a mentor on the rest.
         </p>
+        <div class="hero__actions">
+          <button type="button" class="btn btn-primary btn-lg upload-btn" [disabled]="isAssessing" (click)="openFilePicker()">Check my resume</button>
+          <a routerLink="/" fragment="programs" class="btn btn-ghost btn-lg">Explore programs</a>
+        </div>
+        <p class="hero__privacy">No account needed. Your resume is never used to train public AI models.</p>
+      </div>
 
-        <div class="hero-actions">
-          <a href="#resume-checker" class="btn btn-primary btn-lg shadow-glow">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <!-- Dial and bars stay empty until there is a real score. Never show made-up numbers here. -->
+      <div
+        #checker
+        class="checker"
+        (dragover)="onDragOver($event)"
+        (dragleave)="onDragLeave($event)"
+        (drop)="onDrop($event)"
+      >
+        <!-- Where links to the resume checker stop scrolling -->
+        <span id="resume-checker" class="checker__anchor"></span>
+        <input
+          #fileInput
+          type="file"
+          id="resumeFileInput"
+          class="file-input"
+          accept=".pdf,.docx"
+          tabindex="-1"
+          aria-label="Resume file"
+          [disabled]="isAssessing"
+          (change)="onFileSelected($event)"
+        />
+
+        <div class="checker__header">
+          <div class="traffic-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+          <h2>Instant ATS Diagnostic</h2>
+        </div>
+
+        <!-- The main panel stays in one place; its content follows the step: upload, file added, checking, score -->
+        <button type="button" class="dropzone" *ngIf="!uploadedFileName && !shownResult" [class.dragging]="isDragging" (click)="openFilePicker()">
+          <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="17 8 12 3 7 8"></polyline>
+            <line x1="12" y1="3" x2="12" y2="15"></line>
+          </svg>
+          <span class="score-tag">{{ diagnosticStatus }}</span>
+          <strong class="dropzone__action">Upload your resume</strong>
+          <small>or drop it here. PDF or DOCX, up to 10 MB</small>
+        </button>
+
+        <div class="step-panel" *ngIf="uploadedFileName" [class.is-checking]="isAssessing">
+          <span class="step-panel__icon" aria-hidden="true">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
               <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
               <polyline points="14 2 14 8 20 8"></polyline>
-              <line x1="16" y1="13" x2="8" y2="13"></line>
-              <line x1="16" y1="17" x2="8" y2="17"></line>
+              <polyline *ngIf="!isAssessing" points="8.5 14.5 11 17 15.5 12.5"></polyline>
             </svg>
-            Check My Resume
-          </a>
-          <a href="#programs" class="btn btn-outline btn-lg">
-            Explore Programs
-          </a>
+          </span>
+          <p class="score-tag" role="status">{{ diagnosticStatus }}</p>
+          <p class="file-name-text">{{ uploadedFileName }}</p>
+          <button type="button" class="link-btn change-file" *ngIf="!isAssessing" (click)="openFilePicker()">Change file</button>
+          <p class="step-panel__note" *ngIf="isAssessing">Takes 15 to 40 seconds. Keep this page open.</p>
         </div>
 
-        <!-- Social Proof Stats -->
-        <div class="hero-stats">
-          <div class="stat-item">
-            <span class="stat-number">15,000+</span>
-            <span class="stat-label">Resumes Evaluated</span>
-          </div>
-          <div class="stat-divider"></div>
-          <div class="stat-item">
-            <span class="stat-number">4.9 / 5</span>
-            <span class="stat-label">Candidate Satisfaction</span>
-          </div>
-          <div class="stat-divider"></div>
-          <div class="stat-item">
-            <span class="stat-number">88%</span>
-            <span class="stat-label">Interview Call Rate</span>
+        <div class="step-panel score-panel" *ngIf="shownResult as result" [class.passing]="result.passing">
+          <p class="score-line"><span class="score-value">{{ result.overallScore }}</span><span class="score-max">/ 100</span></p>
+          <p class="score-tag">{{ diagnosticStatus }}</p>
+          <p class="file-name-text">{{ result.fileName }}</p>
+        </div>
+
+        <!-- Hidden only while the visitor picks a role -->
+        <div class="diagnostic-bars" *ngIf="!uploadedFileName || isAssessing" [class.is-checking]="isAssessing">
+          <div class="bar-row" *ngFor="let bar of shownResult?.bars || emptyBars">
+            <span class="bar-name">{{ bar.name }}</span>
+            <span class="bar-value" *ngIf="shownResult">{{ bar.percentage | number:'1.0-0' }}%</span>
+            <div class="bar-track"><div class="bar-fill" [style.width.%]="bar.percentage"></div></div>
           </div>
         </div>
-      </div>
 
-      <!-- Hero Visual Card -->
-      <div class="hero-visual">
-        <div class="floating-preview-card">
-          <div class="preview-header">
-            <div class="traffic-dots">
-              <span></span><span></span><span></span>
-            </div>
-            <span class="preview-title">Instant ATS Diagnostic</span>
+        <ng-container *ngIf="shownResult as result">
+          <a [routerLink]="['/assessments', result.id]" class="btn btn-primary btn-block btn-lg preview-link">View full report</a>
+          <p class="recommendation" *ngIf="result.recommendedTitle">Recommended for you: <strong>{{ result.recommendedTitle }}</strong></p>
+          <button type="button" class="link-btn check-another" (click)="openFilePicker()">Check another resume</button>
+        </ng-container>
+
+        <div class="alert-error" role="alert" *ngIf="assessmentError">{{ assessmentError }}</div>
+
+        <!-- Shown once there is a file to check -->
+        <div class="checker__details" *ngIf="uploadedFileName && !isAssessing">
+          <div class="form-group">
+            <label for="targetRole">Which role are you aiming for?</label>
+            <select id="targetRole" [(ngModel)]="targetRole" class="form-control">
+              <option value="Full Stack Developer">Full Stack Developer</option>
+              <option value="Backend Software Engineer">Backend Engineer</option>
+              <option value="Frontend Engineer">Frontend Engineer</option>
+              <option value="DevOps & Cloud Engineer">DevOps and Cloud Engineer</option>
+              <option value="Data Engineer & AI">Data Engineer and Machine Learning</option>
+              <option value="Engineering Manager">Engineering Manager or Tech Lead</option>
+            </select>
           </div>
-          <div class="score-dial">
-            <div class="dial-inner">
-              <span class="score-value">84</span>
-              <span class="score-max">/ 100</span>
-              <span class="score-tag success">Interview Ready</span>
-            </div>
+
+          <button type="button" class="link-btn toggle-jd-btn" (click)="toggleCustomJd()" [attr.aria-expanded]="showCustomJd">
+            {{ showCustomJd ? 'Remove job description' : 'Add a job description (optional)' }}
+          </button>
+          <div *ngIf="showCustomJd" class="form-group">
+            <label for="customJd">Job description</label>
+            <textarea
+              id="customJd"
+              [(ngModel)]="customJobDescription"
+              class="form-control"
+              rows="3"
+              placeholder="Paste the job description to compare your resume with it"
+            ></textarea>
           </div>
-          <div class="diagnostic-bars">
-            <div class="bar-row">
-              <span class="bar-name">ATS Keyword Alignment</span>
-              <div class="bar-track"><div class="bar-fill" style="width: 88%;"></div></div>
-            </div>
-            <div class="bar-row">
-              <span class="bar-name">Impact & Metrics</span>
-              <div class="bar-track"><div class="bar-fill" style="width: 76%;"></div></div>
-            </div>
-            <div class="bar-row">
-              <span class="bar-name">Structure & Readability</span>
-              <div class="bar-track"><div class="bar-fill" style="width: 92%;"></div></div>
-            </div>
-          </div>
-          <div class="preview-recommendation">
-            <span class="rec-badge">Recommended Track</span>
-            <p class="rec-text">Job Switch Accelerator • 1-on-1 System Design Mentorship</p>
-          </div>
+
+          <button
+            type="button"
+            class="btn btn-primary btn-block btn-lg analyze-btn"
+            [disabled]="!selectedFile"
+            (click)="analyzeResume()"
+          >
+            Get my score
+          </button>
         </div>
       </div>
     </div>
-  </section>
 
-  <!-- 2. Resume Checker Section (FR-001, FR-002) -->
-  <section id="resume-checker" class="resume-checker-section">
     <div class="container">
-      <div class="section-header text-center">
-        <span class="section-tag">Instant Resume Evaluation</span>
-        <div class="ai-status-pill" *ngIf="aiStatus" [class.live]="aiStatus.aiConfigured">
-          <span class="status-dot"></span>
-          <span *ngIf="aiStatus.aiConfigured">
-            Hybrid AI Active: {{ aiStatus.provider }} ({{ aiStatus.model }})
-          </span>
-          <span *ngIf="!aiStatus.aiConfigured">
-            Deterministic ATS Engine (Configure Ollama or GEMINI_API_KEY to enable Live AI)
-          </span>
-        </div>
-        <h2 class="section-title">See How Your Resume Scores with Tech Recruiters</h2>
-        <p class="section-subtitle">
-          Upload your resume in PDF or DOCX format for comprehensive ATS parsing, keyword analysis, and personalized improvement guidance.
-        </p>
-      </div>
-
-      <div class="checker-card">
-        <div class="checker-grid">
-          <!-- Left: Role & Context -->
-          <div class="checker-config">
-            <h3 class="config-title">1. Select Target IT Role</h3>
-            <p class="config-desc">Tailors the scoring rubric and keyword benchmarks to your specific career focus.</p>
-
-            <div class="form-group">
-              <label for="targetRole">Target Role / Track</label>
-              <select id="targetRole" [(ngModel)]="targetRole" class="form-control">
-                <option value="Full Stack Developer">Full Stack Developer (Java / React / Node)</option>
-                <option value="Backend Software Engineer">Backend Engineer (Distributed Systems, APIs)</option>
-                <option value="Frontend Engineer">Frontend Engineer (Angular / React / Next.js)</option>
-                <option value="DevOps & Cloud Engineer">DevOps & Cloud Engineer (AWS / Kubernetes)</option>
-                <option value="Data Engineer & AI">Data Engineer & Machine Learning</option>
-                <option value="Engineering Manager">Engineering Manager / Tech Lead</option>
-              </select>
-            </div>
-
-            <!-- Optional Custom JD (FR-009) -->
-            <div class="optional-jd-box">
-              <button type="button" class="toggle-jd-btn" (click)="showCustomJd = !showCustomJd">
-                <span>{{ showCustomJd ? '− Remove Target Job Description' : '+ Add Target Job Description (Optional)' }}</span>
-              </button>
-              <div *ngIf="showCustomJd" class="form-group mt-2">
-                <label for="customJd">Paste Target Job Description (Optional)</label>
-                <textarea
-                  id="customJd"
-                  [(ngModel)]="customJobDescription"
-                  class="form-control text-area"
-                  rows="4"
-                  placeholder="Paste specific JD keywords or requirements to benchmark your resume directly against..."
-                ></textarea>
-              </div>
-            </div>
-
-            <div class="privacy-callout">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-                <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-              </svg>
-              <div>
-                <strong>Privacy Guaranteed:</strong> Your document is processed securely and is never used to train external public models.
-              </div>
-            </div>
-          </div>
-
-          <!-- Right: Upload Dropzone -->
-          <div class="checker-upload">
-            <h3 class="config-title">2. Upload Your Resume</h3>
-            <p class="config-desc">Supported formats: PDF, DOCX (Max 10 MB)</p>
-
-            <div
-              class="dropzone"
-              [class.dragging]="isDragging"
-              [class.has-file]="uploadedFileName"
-              (dragover)="onDragOver($event)"
-              (dragleave)="onDragLeave($event)"
-              (drop)="onDrop($event)"
-            >
-              <input
-                type="file"
-                id="resumeFileInput"
-                class="file-input"
-                accept=".pdf,.docx"
-                (change)="onFileSelected($event)"
-              />
-              <label for="resumeFileInput" class="dropzone-label">
-                <div class="upload-icon-circle">
-                  <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                    <polyline points="17 8 12 3 7 8"></polyline>
-                    <line x1="12" y1="3" x2="12" y2="15"></line>
-                  </svg>
-                </div>
-
-                <div class="dropzone-text" *ngIf="!uploadedFileName">
-                  <span class="primary-text">Click to browse or drag & drop</span>
-                  <span class="secondary-text">PDF or DOCX files up to 10MB</span>
-                </div>
-
-                <div class="dropzone-text" *ngIf="uploadedFileName">
-                  <span class="file-name-text">📄 {{ uploadedFileName }}</span>
-                  <span class="change-file-text">Click to change file</span>
-                </div>
-              </label>
-            </div>
-
-            <div class="alert-error mt-3" *ngIf="assessmentError">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <circle cx="12" cy="12" r="10"></circle>
-                <line x1="12" y1="8" x2="12" y2="12"></line>
-                <line x1="12" y1="16" x2="12.01" y2="16"></line>
-              </svg>
-              <span>{{ assessmentError }}</span>
-            </div>
-
-            <button
-              class="btn btn-primary btn-block btn-lg mt-4"
-              [disabled]="!selectedFile || isAssessing"
-              (click)="analyzeResume()"
-            >
-              <span *ngIf="isAssessing" class="btn-spinner"></span>
-              <svg *ngIf="!isAssessing" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <circle cx="11" cy="11" r="8"></circle>
-                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-              </svg>
-              {{ isAssessing ? 'Analyzing ATS Alignment...' : 'Analyze My Resume Now' }}
-            </button>
-            <p class="rubric-hint text-center">
-              Evaluates 6 core dimensions: Structure, Tech Keywords, Measurable Impact, Projects, Role Match & Consistency.
-            </p>
-          </div>
-        </div>
-      </div>
+      <ul class="stats">
+        <li><strong>15,000+</strong> resumes evaluated</li>
+        <li><strong>4.9 / 5</strong> candidate satisfaction</li>
+        <li><strong>88%</strong> interview call rate</li>
+      </ul>
     </div>
   </section>
 
-  <!-- 3. Mentorship Programs Section (FR-002, FR-003, FR-004, FR-005) -->
+  <!-- 2. Mentorship Programs (FR-002, FR-003, FR-004, FR-005) -->
   <section id="programs" class="programs-section">
     <div class="container">
-      <div class="section-header">
-        <div class="header-left">
-          <span class="section-tag">Structured Mentorship</span>
-          <h2 class="section-title">Career Mentorship Programs</h2>
-          <p class="section-subtitle">
-            Personalized guidance designed for freshers, switchers, and senior engineers targeting top IT companies.
-          </p>
+      <div class="section-head section-head--split">
+        <div>
+          <h2>Mentorship programs</h2>
+          <p>Pick the stage you are at. Every program has a fixed length and a one-time fee.</p>
         </div>
-
-        <!-- Category Filter Tabs -->
-        <div class="category-tabs">
+        <div class="category-tabs" *ngIf="programs.length > 3" role="group" aria-label="Filter programs">
           <button
+            type="button"
             *ngFor="let cat of categories"
             class="tab-btn"
             [class.active]="selectedCategory === cat.key"
+            [attr.aria-pressed]="selectedCategory === cat.key"
             (click)="selectCategory(cat.key)"
           >
             {{ cat.label }}
@@ -250,13 +162,11 @@
         </div>
       </div>
 
-      <!-- Loading State -->
       <div class="loading-state" *ngIf="isLoading">
         <div class="spinner"></div>
-        <p>Loading curated mentorship tracks...</p>
+        <p>Loading programs</p>
       </div>
 
-      <!-- Program Cards Grid -->
       <div class="programs-grid" *ngIf="!isLoading && filteredPrograms.length > 0">
         <app-program-card
           *ngFor="let program of filteredPrograms"
@@ -266,66 +176,42 @@
         </app-program-card>
       </div>
 
-      <!-- Empty State -->
       <div class="empty-state" *ngIf="!isLoading && filteredPrograms.length === 0">
-        <p>No programs found for this category at the moment.</p>
-        <button class="btn btn-outline btn-sm" (click)="selectCategory('ALL')">View All Programs</button>
+        <p>There are no programs in this category right now.</p>
+        <button class="btn btn-outline btn-sm" (click)="selectCategory('ALL')">View all programs</button>
       </div>
     </div>
   </section>
 
-  <!-- 4. How It Works Section -->
-  <section id="how-it-works" class="how-it-works-section">
+  <!-- 3. How It Works -->
+  <section id="how-it-works" class="steps-section">
     <div class="container">
-      <div class="section-header text-center">
-        <span class="section-tag">Simple & Effective</span>
-        <h2 class="section-title">How Career Mentorship Works</h2>
-        <p class="section-subtitle">A proven 4-stage framework to take your IT career to the next level.</p>
+      <div class="section-head">
+        <h2>How it works</h2>
+        <p>Four steps from your current resume to your next role.</p>
       </div>
-
-      <div class="steps-grid">
-        <div class="step-card">
-          <div class="step-number">01</div>
-          <h3 class="step-title">Resume Assessment</h3>
-          <p class="step-desc">Upload your resume for an automated rubric-based scan that uncovers critical gaps and ATS flaws.</p>
-        </div>
-
-        <div class="step-card">
-          <div class="step-number">02</div>
-          <h3 class="step-title">Free Career Advisory</h3>
-          <p class="step-desc">Speak with our senior counsellors to map out your target companies, skills, and timeline.</p>
-        </div>
-
-        <div class="step-card">
-          <div class="step-number">03</div>
-          <h3 class="step-title">1-on-1 Mentorship</h3>
-          <p class="step-desc">Work with experienced tech leads for live mock interviews, project code reviews, and system design drills.</p>
-        </div>
-
-        <div class="step-card">
-          <div class="step-number">04</div>
-          <h3 class="step-title">Interview & Placement</h3>
-          <p class="step-desc">Gain recruiter attention, negotiate superior offers, and transition smoothly into your dream IT job.</p>
-        </div>
-      </div>
+      <ol class="steps">
+        <li *ngFor="let step of steps">
+          <h3>{{ step.title }}</h3>
+          <p>{{ step.text }}</p>
+        </li>
+      </ol>
     </div>
   </section>
 
-  <!-- 5. Testimonials Section -->
+  <!-- 4. Testimonials Section -->
   <section id="testimonials" class="testimonials-section">
     <div class="container">
-      <div class="section-header text-center">
-        <span class="section-tag">Success Stories</span>
-        <h2 class="section-title">Hear From Engineers Who Leveled Up</h2>
-        <p class="section-subtitle">Real results from professionals who accelerated their careers through our platform.</p>
+      <div class="section-head">
+        <h2>Hear from engineers who leveled up</h2>
+        <p>Real results from professionals who accelerated their careers through our platform.</p>
       </div>
 
       <div class="testimonials-grid">
         <div class="testimonial-card">
           <div class="stars">★★★★★</div>
-          <p class="quote">"The resume revamp alone increased my shortlist rate by 4x. In 8 weeks of mentorship, I went from service company rejections to cracking an SDE-2 offer at a top fintech product startup!"</p>
+          <p class="quote">“The resume revamp alone increased my shortlist rate by 4x. In 8 weeks of mentorship, I went from service company rejections to cracking an SDE-2 offer at a top fintech product startup!”</p>
           <div class="author-info">
-            <div class="avatar-circle">AK</div>
             <div>
               <div class="author-name">Ankit K.</div>
               <div class="author-role">Software Engineer II, Razorpay</div>
@@ -335,9 +221,8 @@
 
         <div class="testimonial-card">
           <div class="stars">★★★★★</div>
-          <p class="quote">"As a fresher without an elite tier-1 college tag, breaking into tech seemed daunting. The mock interviews and project reviews gave me the exact confidence I needed to land my first developer job."</p>
+          <p class="quote">“As a fresher without an elite tier-1 college tag, breaking into tech seemed daunting. The mock interviews and project reviews gave me the exact confidence I needed to land my first developer job.”</p>
           <div class="author-info">
-            <div class="avatar-circle">PS</div>
             <div>
               <div class="author-name">Priya S.</div>
               <div class="author-role">Associate Backend Dev, Swiggy</div>
@@ -347,9 +232,8 @@
 
         <div class="testimonial-card">
           <div class="stars">★★★★★</div>
-          <p class="quote">"System design mentoring with an engineering director was a complete game changer. The personalized feedback and salary negotiation tactics helped me secure a 65% hike."</p>
+          <p class="quote">“System design mentoring with an engineering director was a complete game changer. The personalized feedback and salary negotiation tactics helped me secure a 65% hike.”</p>
           <div class="author-info">
-            <div class="avatar-circle">RM</div>
             <div>
               <div class="author-name">Rahul M.</div>
               <div class="author-role">Lead Architect, Global Tech</div>
@@ -360,26 +244,23 @@
     </div>
   </section>
 
-  <!-- 6. FAQ Section -->
+  <!-- 5. FAQ -->
   <section class="faqs-section">
-    <div class="container">
-      <div class="section-header text-center">
-        <span class="section-tag">Got Questions?</span>
-        <h2 class="section-title">Frequently Asked Questions</h2>
-        <p class="section-subtitle">Everything you need to know about our resume assessments and mentorship programs.</p>
+    <div class="container faqs-layout">
+      <div class="section-head">
+        <h2>Common questions</h2>
+        <p>Not listed here? Ask the chat assistant in the corner of this page.</p>
       </div>
-
-      <div class="faq-accordion-container">
-        <div
-          class="faq-box"
-          *ngFor="let item of faqs; let i = index"
-          [class.active]="activeFaqIndex === i"
-          (click)="toggleFaq(i)"
-        >
-          <div class="faq-header">
-            <h3 class="faq-question">{{ item.q }}</h3>
-            <span class="toggle-icon">{{ activeFaqIndex === i ? '−' : '+' }}</span>
-          </div>
+      <div class="faq-list">
+        <div class="faq-box" *ngFor="let item of faqs; let i = index" [class.active]="activeFaqIndex === i">
+          <h3>
+            <button type="button" class="faq-header" (click)="toggleFaq(i)" [attr.aria-expanded]="activeFaqIndex === i">
+              {{ item.q }}
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+            </button>
+          </h3>
           <div class="faq-content" *ngIf="activeFaqIndex === i">
             <p>{{ item.a }}</p>
           </div>
@@ -388,18 +269,16 @@
     </div>
   </section>
 
-  <!-- 7. CTA Banner -->
-  <section class="cta-banner-section">
-    <div class="container">
-      <div class="cta-banner">
-        <div class="cta-banner-content">
-          <h2>Ready to Supercharge Your IT Career?</h2>
-          <p>Get your resume assessed in under 60 seconds or speak directly with our mentorship advisors today.</p>
-        </div>
-        <div class="cta-banner-actions">
-          <a href="#resume-checker" class="btn btn-light btn-lg">Check My Resume</a>
-          <a href="#programs" class="btn btn-outline-light btn-lg">Browse Programs</a>
-        </div>
+  <!-- 6. Closing band -->
+  <section class="closing">
+    <div class="container closing__inner">
+      <div>
+        <h2>Start with your resume</h2>
+        <p>See your score first, then decide if you want a mentor.</p>
+      </div>
+      <div class="closing__actions">
+        <a routerLink="/" fragment="resume-checker" class="btn btn-accent btn-lg">Check my resume</a>
+        <a routerLink="/" fragment="programs" class="btn btn-ghost btn-lg">Browse programs</a>
       </div>
     </div>
   </section>
@@ -408,6 +287,8 @@
   <app-program-detail-dialog
     *ngIf="selectedProgram"
     [program]="selectedProgram"
+    [isLoading]="isLoadingDetail"
+    [loadFailed]="detailLoadFailed"
     (closeDialog)="closeProgramDetail()"
   >
   </app-program-detail-dialog>
@@ -417,23 +298,25 @@
 
   <!-- Floating chatbot -->
   <div class="chatbot-widget" [class.open]="chatOpen">
-    <button class="chatbot-toggle" type="button" (click)="toggleChat()" aria-label="Toggle chatbot">
-      <span *ngIf="!chatOpen">💬</span>
-      <span *ngIf="chatOpen">✕</span>
+    <button class="chatbot-toggle" type="button" (click)="toggleChat()" [attr.aria-label]="chatOpen ? 'Close chat' : 'Open chat'">
+      <svg *ngIf="!chatOpen" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M21 11.5a8.4 8.4 0 0 1-12 7.6L3 21l1.9-6A8.4 8.4 0 1 1 21 11.5z"></path>
+      </svg>
+      <svg *ngIf="chatOpen" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>
+      </svg>
     </button>
 
     <div class="chatbot-panel" *ngIf="chatOpen">
       <div class="chatbot-header">
         <div>
-          <strong>CareerMentor AI</strong>
+          <strong>TechCounsel assistant</strong>
           <small>Online</small>
         </div>
       </div>
 
       <div class="chatbot-messages" #chatMessagesContainer>
-        <div *ngFor="let message of chatMessages" [class.user]="message.role === 'user'" [class.bot]="message.role === 'bot'" class="chat-bubble">
-          {{ formatChatText(message.text) }}
-        </div>
+        <div *ngFor="let message of chatMessages" [class.user]="message.role === 'user'" [class.bot]="message.role === 'bot'" class="chat-bubble">{{ formatChatText(message.text) }}</div>
 
         <div *ngIf="isChatSending" class="chat-bubble bot typing-bubble" aria-live="polite" aria-label="Chatbot is typing">
           <span class="typing-dots" aria-hidden="true">
@@ -453,7 +336,8 @@
         <input
           [(ngModel)]="chatInput"
           type="text"
-          placeholder="Ask about programs or resume support..."
+          aria-label="Your message"
+          placeholder="Type your question"
           (keyup.enter)="sendChatMessage()"
         />
         <button type="button" [disabled]="isChatSending" (click)="sendChatMessage()">

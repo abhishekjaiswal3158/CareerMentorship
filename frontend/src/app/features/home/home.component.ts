@@ -1,4 +1,4 @@
-import { Component, OnInit, AfterViewChecked, ViewChild, ElementRef } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, AfterViewChecked, ViewChild, ElementRef, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -6,7 +6,7 @@ import { ProgramService } from '../../core/services/program.service';
 import { ResumeAssessmentService } from '../../core/services/resume-assessment.service';
 import { ChatbotService } from '../../core/services/chatbot.service';
 import { Program } from '../../core/models/program.model';
-import { AiStatus } from '../../core/models/resume-assessment.model';
+import { LatestResult } from '../../core/models/resume-assessment.model';
 import { ProgramCardComponent } from './components/program-card/program-card.component';
 import { ProgramDetailDialogComponent } from './components/program-detail-dialog/program-detail-dialog.component';
 import { FooterComponent } from '../../shared/components/footer/footer.component';
@@ -38,6 +38,8 @@ export class HomeComponent implements OnInit, AfterViewChecked {
   filteredPrograms: Program[] = [];
   selectedCategory = 'ALL';
   selectedProgram: Program | null = null;
+  isLoadingDetail = false;
+  detailLoadFailed = false;
   isLoading = true;
   errorMessage = '';
 
@@ -50,7 +52,11 @@ export class HomeComponent implements OnInit, AfterViewChecked {
   isDragging = false;
   isAssessing = false;
   assessmentError = '';
-  aiStatus: AiStatus | null = null;
+  latestResult: LatestResult | null = null;
+  @ViewChild('checker') private checker?: ElementRef<HTMLElement>;
+  @ViewChild('fileInput') private fileInput?: ElementRef<HTMLInputElement>;
+  private readonly changeDetector = inject(ChangeDetectorRef);
+  private readonly maxFileSize = 10 * 1024 * 1024;
 
   // Chatbot state
   chatOpen = false;
@@ -72,6 +78,20 @@ export class HomeComponent implements OnInit, AfterViewChecked {
     { key: 'FIRST_IT_JOB', label: 'First IT Job' },
     { key: 'JOB_SWITCH', label: 'Job Switch' },
     { key: 'CAREER_GROWTH', label: 'Career Growth' }
+  ];
+
+  /** Same names and order as the first three parts of a real score */
+  readonly emptyBars = [
+    { name: 'Structure & Readability', percentage: 0 },
+    { name: 'Technical Skills & Keywords', percentage: 0 },
+    { name: 'Experience & Measurable Impact', percentage: 0 }
+  ];
+
+  readonly steps = [
+    { title: 'Check your resume', text: 'Upload your resume and see your score, your gaps and what to fix first.' },
+    { title: 'Talk to an advisor', text: 'Speak with a counsellor to plan your target companies, skills and timeline.' },
+    { title: 'Work with a mentor', text: 'Practise mock interviews, code reviews and system design with experienced tech leads.' },
+    { title: 'Go for the role', text: 'Apply with a stronger resume, prepare for interviews and negotiate your offer.' }
   ];
 
   readonly faqs = [
@@ -173,18 +193,7 @@ export class HomeComponent implements OnInit, AfterViewChecked {
 
   ngOnInit(): void {
     this.fetchPrograms();
-    this.fetchAiStatus();
-  }
-
-  fetchAiStatus(): void {
-    this.resumeAssessmentService.getAiStatus().subscribe({
-      next: (status) => {
-        this.aiStatus = status;
-      },
-      error: () => {
-        this.aiStatus = null;
-      }
-    });
+    this.latestResult = this.resumeAssessmentService.getLatestResult();
   }
 
   ngAfterViewChecked(): void {
@@ -240,6 +249,24 @@ export class HomeComponent implements OnInit, AfterViewChecked {
 
   openProgramDetail(program: Program): void {
     this.selectedProgram = program;
+    this.isLoadingDetail = true;
+    this.detailLoadFailed = false;
+
+    // The list has only a summary, so load deliverables, FAQs and the full description
+    this.programService.getProgramById(program.id).subscribe({
+      next: (detail) => {
+        if (this.selectedProgram?.id === program.id) {
+          this.selectedProgram = detail;
+          this.isLoadingDetail = false;
+        }
+      },
+      error: () => {
+        if (this.selectedProgram?.id === program.id) {
+          this.isLoadingDetail = false;
+          this.detailLoadFailed = true;
+        }
+      }
+    });
   }
 
   closeProgramDetail(): void {
@@ -250,12 +277,34 @@ export class HomeComponent implements OnInit, AfterViewChecked {
     this.activeFaqIndex = this.activeFaqIndex === index ? null : index;
   }
 
+  /** The last real score, hidden while a new file is being checked. */
+  get shownResult(): LatestResult | null {
+    return this.uploadedFileName ? null : this.latestResult;
+  }
+
+  get diagnosticStatus(): string {
+    if (this.isAssessing) {
+      return 'Checking your resume';
+    }
+    if (this.uploadedFileName) {
+      return 'Ready to check';
+    }
+    if (this.latestResult) {
+      return this.latestResult.passing ? 'Interview ready' : 'Needs improvement';
+    }
+    return 'No resume uploaded yet';
+  }
+
+  openFilePicker(): void {
+    this.checker?.nativeElement.scrollIntoView({ block: 'nearest' });
+    this.fileInput?.nativeElement.click();
+  }
+
   onFileSelected(event: Event): void {
     const input = event.target as HTMLInputElement;
     if (input.files && input.files.length > 0) {
-      this.selectedFile = input.files[0];
-      this.uploadedFileName = this.selectedFile.name;
-      this.assessmentError = '';
+      this.setResumeFile(input.files[0]);
+      input.value = '';
     }
   }
 
@@ -273,9 +322,34 @@ export class HomeComponent implements OnInit, AfterViewChecked {
     event.preventDefault();
     this.isDragging = false;
     if (event.dataTransfer?.files && event.dataTransfer.files.length > 0) {
-      this.selectedFile = event.dataTransfer.files[0];
-      this.uploadedFileName = this.selectedFile.name;
+      this.setResumeFile(event.dataTransfer.files[0]);
+    }
+  }
+
+  private setResumeFile(file: File): void {
+    this.selectedFile = null;
+    this.uploadedFileName = '';
+
+    if (!/\.(pdf|docx)$/i.test(file.name)) {
+      this.assessmentError = 'This file type is not supported. Please choose a PDF or DOCX file.';
+    } else if (file.size === 0) {
+      this.assessmentError = 'This file is empty. Please choose another file.';
+    } else if (file.size > this.maxFileSize) {
+      this.assessmentError = 'This file is too big. Please choose a file smaller than 10 MB.';
+    } else {
+      this.selectedFile = file;
+      this.uploadedFileName = file.name;
       this.assessmentError = '';
+      // The role and score button appear now, so bring them into view on small screens
+      this.changeDetector.detectChanges();
+      this.checker?.nativeElement.scrollIntoView({ block: 'nearest' });
+    }
+  }
+
+  toggleCustomJd(): void {
+    this.showCustomJd = !this.showCustomJd;
+    if (!this.showCustomJd) {
+      this.customJobDescription = '';
     }
   }
 
@@ -302,7 +376,9 @@ export class HomeComponent implements OnInit, AfterViewChecked {
       error: (err) => {
         this.isAssessing = false;
         console.error('Resume assessment failed:', err);
-        if (err.error && err.error.message) {
+        if (err.status === 0) {
+          this.assessmentError = 'We could not reach the server. Please check your internet and try again.';
+        } else if (err.error && err.error.message) {
           this.assessmentError = err.error.message;
         } else if (err.status === 422) {
           this.assessmentError = 'Scanned or unreadable document detected. Please upload a standard text-based PDF or DOCX file.';
