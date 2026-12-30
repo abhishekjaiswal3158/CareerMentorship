@@ -13,14 +13,13 @@
     <!-- Desktop Nav Links -->
     <ul class="navbar__links">
       <li>
-        <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" (click)="closeMobileMenu()">Home</a>
+        <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="exactSection" (click)="closeMobileMenu()">Home</a>
       </li>
-      <li *ngIf="account$ | async">
-        <a routerLink="/my-assessments" routerLinkActive="active" (click)="closeMobileMenu()">My Assessments</a>
-      </li>
-      <li *ngIf="(profile$ | async)?.admin">
-        <a routerLink="/admin/programs" routerLinkActive="active" (click)="closeMobileMenu()">Admin</a>
-      </li>
+      <li><a routerLink="/" fragment="programs" routerLinkActive="active" [routerLinkActiveOptions]="exactSection" (click)="closeMobileMenu()">Programs</a></li>
+      <li><a routerLink="/" fragment="how-it-works" routerLinkActive="active" [routerLinkActiveOptions]="exactSection" (click)="closeMobileMenu()">How It Works</a></li>
+      <li><a routerLink="/" fragment="after-you-join" routerLinkActive="active" [routerLinkActiveOptions]="exactSection" (click)="closeMobileMenu()">After You Join</a></li>
+      <li><a routerLink="/" fragment="testimonials" routerLinkActive="active" [routerLinkActiveOptions]="exactSection" (click)="closeMobileMenu()">Success Stories</a></li>
+      <li><a routerLink="/guides" routerLinkActive="active" (click)="closeMobileMenu()">Career Guides</a></li>
     </ul>
 
     <!-- CTA & Auth Actions -->
@@ -32,9 +31,9 @@
             class="navbar__user-pill"
             (click)="toggleUserMenu($event)"
             [attr.aria-expanded]="isUserMenuOpen"
+            [attr.aria-label]="'Account menu for ' + displayName"
           >
             <span class="navbar__avatar">{{ initials }}</span>
-            <span class="navbar__user-name">{{ displayName }}</span>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
               <polyline points="6 9 12 15 18 9"/>
             </svg>
@@ -46,17 +45,9 @@
               <span>{{ (profile$ | async)?.email || account.username }}</span>
               <span class="navbar__role-badge" *ngIf="(profile$ | async)?.admin">Admin</span>
             </div>
-            <a routerLink="/my-assessments" class="navbar__dropdown-item" (click)="closeMobileMenu()">
-              My Saved Assessments
-            </a>
-            <a
-              *ngIf="(profile$ | async)?.admin"
-              routerLink="/admin/programs"
-              class="navbar__dropdown-item"
-              (click)="closeMobileMenu()"
-            >
-              Manage Programs (Admin)
-            </a>
+            <a routerLink="/dashboard" class="navbar__dropdown-item" (click)="closeMobileMenu()">My Dashboard</a>
+            <a routerLink="/my-assessments" class="navbar__dropdown-item" (click)="closeMobileMenu()">My Resume Reports</a>
+            <a *ngIf="(profile$ | async)?.admin" routerLink="/admin" class="navbar__dropdown-item" (click)="closeMobileMenu()">Admin</a>
             <button type="button" class="navbar__dropdown-item danger" (click)="logout()">
               Sign Out
             </button>
@@ -69,6 +60,7 @@
           Login
         </button>
       </ng-template>
+      <a routerLink="/" fragment="resume-checker" class="btn btn-primary navbar__cta" (click)="closeMobileMenu()">Check My Resume</a>
     </div>
 
     <!-- Hamburger Menu -->
@@ -91,22 +83,25 @@
   <div class="navbar__mobile-menu" [class.open]="isMobileMenuOpen">
     <ul class="navbar__mobile-links">
       <li>
-        <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" (click)="closeMobileMenu()">Home</a>
+        <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="exactSection" (click)="closeMobileMenu()">Home</a>
       </li>
-      <li *ngIf="account$ | async">
-        <a routerLink="/my-assessments" (click)="closeMobileMenu()">My Saved Assessments</a>
-      </li>
-      <li *ngIf="(profile$ | async)?.admin">
-        <a routerLink="/admin/programs" (click)="closeMobileMenu()">Manage Programs (Admin)</a>
-      </li>
-      <li *ngIf="account$ | async; else guestAuthMobile">
-        <a href="javascript:void(0)" (click)="logout()">Sign Out ({{ displayName }})</a>
-      </li>
+      <li><a routerLink="/" fragment="programs" routerLinkActive="active" [routerLinkActiveOptions]="exactSection" (click)="closeMobileMenu()">Programs</a></li>
+      <li><a routerLink="/" fragment="how-it-works" routerLinkActive="active" [routerLinkActiveOptions]="exactSection" (click)="closeMobileMenu()">How It Works</a></li>
+      <li><a routerLink="/" fragment="after-you-join" routerLinkActive="active" [routerLinkActiveOptions]="exactSection" (click)="closeMobileMenu()">After You Join</a></li>
+      <li><a routerLink="/" fragment="testimonials" routerLinkActive="active" [routerLinkActiveOptions]="exactSection" (click)="closeMobileMenu()">Success Stories</a></li>
+      <li><a routerLink="/guides" routerLinkActive="active" (click)="closeMobileMenu()">Career Guides</a></li>
+      <ng-container *ngIf="account$ | async; else guestAuthMobile">
+        <li><a routerLink="/dashboard" (click)="closeMobileMenu()">My Dashboard</a></li>
+        <li><a routerLink="/my-assessments" (click)="closeMobileMenu()">My Resume Reports</a></li>
+        <li *ngIf="(profile$ | async)?.admin"><a routerLink="/admin" (click)="closeMobileMenu()">Admin</a></li>
+        <li><button type="button" (click)="logout()">Sign Out</button></li>
+      </ng-container>
       <ng-template #guestAuthMobile>
-        <li>
-          <a href="javascript:void(0)" (click)="login()">Login / Sign Up</a>
-        </li>
+        <li><button type="button" (click)="login()">Login</button></li>
       </ng-template>
+      <li class="navbar__mobile-cta">
+        <a routerLink="/" fragment="resume-checker" class="btn btn-primary btn-block" (click)="closeMobileMenu()">Check My Resume</a>
+      </li>
     </ul>
   </div>
 </nav>

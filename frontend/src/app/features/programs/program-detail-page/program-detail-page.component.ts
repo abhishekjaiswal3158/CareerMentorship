@@ -1,7 +1,9 @@
 import { Component, OnInit } from '@angular/core';
+import { Title } from '@angular/platform-browser';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ProgramService } from '../../../core/services/program.service';
+import { toList } from '../../../core/services/platform.service';
 import { Program } from '../../../core/models/program.model';
 import { FooterComponent } from '../../../shared/components/footer/footer.component';
 
@@ -19,7 +21,8 @@ export class ProgramDetailPageComponent implements OnInit {
 
   constructor(
     private route: ActivatedRoute,
-    private programService: ProgramService
+    private programService: ProgramService,
+    private pageTitle: Title
   ) {}
 
   ngOnInit(): void {
@@ -41,6 +44,7 @@ export class ProgramDetailPageComponent implements OnInit {
     this.programService.getProgramById(id).subscribe({
       next: (data) => {
         this.program = data;
+        this.pageTitle.setTitle(`${data.title} - TechCounsel`);
         this.isLoading = false;
       },
       error: (err) => {
@@ -66,6 +70,20 @@ export class ProgramDetailPageComponent implements OnInit {
       maximumFractionDigits: 0
     }).format(this.program?.price || 0);
   }
+
+  /** Only what the team has filled in, so there are no empty headings */
+  get facts(): { name: string; text: string }[] {
+    const p = this.program;
+    return [
+      { name: 'Who it is for', text: p?.audience ?? '' },
+      { name: 'Who can join', text: p?.eligibility ?? '' },
+      { name: 'How it runs', text: p?.programFormat ?? '' },
+      { name: 'Sessions', text: p?.sessionsInfo ?? '' }
+    ].filter(f => f.text.trim());
+  }
+
+  get outcomes(): string[] { return toList(this.program?.outcomes); }
+  get weeklyPlan(): string[] { return toList(this.program?.weeklyPlan); }
 
   get parsedDeliverables(): string[] {
     if (!this.program?.deliverables) return [];

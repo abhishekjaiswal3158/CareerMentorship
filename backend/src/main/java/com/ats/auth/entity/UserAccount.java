@@ -27,6 +27,13 @@ public class UserAccount {
     @Column(length = 200)
     private String email;
 
+    /** Set only for email and password accounts. */
+    @Column(name = "local_email", unique = true, length = 200)
+    private String localEmail;
+
+    @Column(name = "password_hash", length = 100)
+    private String passwordHash;
+
     @Column(name = "display_name", length = 200)
     private String displayName;
 

@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, OnInit, AfterViewChecked, ViewChild, ElementRef, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, HostListener, OnDestroy, OnInit, AfterViewChecked, ViewChild, ElementRef, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -30,7 +30,7 @@ interface ChatMessage {
   templateUrl: './home.component.html',
   styleUrl: './home.component.scss'
 })
-export class HomeComponent implements OnInit, AfterViewChecked {
+export class HomeComponent implements OnInit, OnDestroy, AfterViewChecked {
   @ViewChild('chatMessagesContainer') private chatMessagesContainer?: ElementRef<HTMLDivElement>;
   private shouldScrollToBottom = false;
 
@@ -53,6 +53,9 @@ export class HomeComponent implements OnInit, AfterViewChecked {
   isAssessing = false;
   assessmentError = '';
   latestResult: LatestResult | null = null;
+  /** Set once the visitor scrolls, so late loading never moves the page under them */
+  private visitorScrolled = false;
+  private readonly openedAt = performance.now();
   @ViewChild('checker') private checker?: ElementRef<HTMLElement>;
   @ViewChild('fileInput') private fileInput?: ElementRef<HTMLInputElement>;
   private readonly changeDetector = inject(ChangeDetectorRef);
@@ -117,72 +120,25 @@ export class HomeComponent implements OnInit, AfterViewChecked {
     }
   ];
 
-  // Default fallback seed programs in case backend is starting or offline
-  private readonly fallbackPrograms: Program[] = [
-    {
-      id: 1,
-      title: 'First IT Job Accelerator',
-      category: 'FIRST_IT_JOB',
-      description: 'Master resume fundamentals, portfolio development, core data structures, algorithms, system design basics, and live mock interview practice to land your first IT engineering role.',
-      price: 4999,
-      currency: 'INR',
-      durationInWeeks: 8,
-      deliverables: JSON.stringify([
-        'Complete ATS-Optimized Resume Rewrite',
-        '2 Full-Stack Capstone Project Code Reviews',
-        '4 Live 1-on-1 Mock Interview Sessions',
-        'GitHub & LinkedIn Profile Makeover',
-        'Curated 500+ Top Tech Interview Questions Bank'
-      ]),
-      faqs: JSON.stringify([
-        { question: 'Is this suitable for non-CS graduates?', answer: 'Yes! We begin from foundational software engineering best practices and tailor the roadmap to your existing skills.' },
-        { question: 'Will I get recorded sessions?', answer: 'All 1-on-1 sessions are recorded and made available in your private dashboard.' }
-      ]),
-      directEnrollmentEnabled: true
-    },
-    {
-      id: 2,
-      title: 'Job Switch & Transition Masterclass',
-      category: 'JOB_SWITCH',
-      description: 'Designed for working software engineers looking to switch companies, transition from service to product companies, or target senior engineering roles with substantial compensation growth.',
-      price: 7999,
-      currency: 'INR',
-      durationInWeeks: 10,
-      deliverables: JSON.stringify([
-        'Target-Role Tailored Executive Resume',
-        'High-Level & Low-Level System Design Mentorship',
-        '6 Live Mock Technical & Behavioral Interviews',
-        'Salary Negotiation & Counter-Offer Strategy Call',
-        'Direct Referrals to Hiring Managers at Product Companies'
-      ]),
-      faqs: JSON.stringify([
-        { question: 'Can I schedule sessions on weekends?', answer: 'Yes, sessions are flexibly scheduled according to your working hours.' },
-        { question: 'How is mentor matching done?', answer: 'We match you with a mentor currently working in your target tier of companies.' }
-      ]),
-      directEnrollmentEnabled: true
-    },
-    {
-      id: 3,
-      title: 'Tech Leadership & Career Growth Executive Track',
-      category: 'CAREER_GROWTH',
-      description: 'Advanced technical interview preparation, staff/principal engineer pathways, engineering management transition, and strategic communication for senior practitioners.',
-      price: 12999,
-      currency: 'INR',
-      durationInWeeks: 12,
-      deliverables: JSON.stringify([
-        'Executive Biography & Thought Leadership Strategy',
-        'Large-scale Distributed Systems Architecture Review',
-        '8 Comprehensive Executive Mock Interviews & Debriefs',
-        'Continuous Async Mentor Support via Dedicated Channel',
-        'Customized 1-Year Career Progression Blueprint'
-      ]),
-      faqs: JSON.stringify([
-        { question: 'Who is the ideal candidate for this track?', answer: 'Senior Engineers, Tech Leads, and Engineering Managers with 5+ years of experience.' },
-        { question: 'Are payment installments available?', answer: 'Yes, EMI and split payment options are available upon checkout.' }
-      ]),
-      directEnrollmentEnabled: true
-    }
+  readonly programSteps = [
+    { title: 'Resume Preparation', text: 'Get feedback and agree the final version of your resume.' },
+    { title: 'Profile Upgradation', text: 'Improve LinkedIn and your other online profiles.' },
+    { title: 'Study Material', text: 'Work through the resources and tasks for your program.' },
+    { title: 'Mock Interview 1', text: 'Practise a full interview and get written feedback.' },
+    { title: 'Mock Interview 2', text: 'Practise again and check that you are ready.' }
   ];
+
+  readonly finderOptions = [
+    { key: 'FIRST_IT_JOB', label: 'I want my first IT job' },
+    { key: 'JOB_SWITCH', label: 'I work already and want a better job' },
+    { key: 'CAREER_GROWTH', label: 'I want a senior or lead role' },
+    { key: 'NOT_SURE', label: 'I am not sure' }
+  ];
+  finderChoice = '';
+
+  get finderProgram(): Program | undefined {
+    return this.programs.find(p => p.category === this.finderChoice);
+  }
 
   constructor(
     private programService: ProgramService,
@@ -191,7 +147,35 @@ export class HomeComponent implements OnInit, AfterViewChecked {
     private router: Router
   ) {}
 
+  @HostListener('window:wheel')
+  @HostListener('window:touchmove')
+  @HostListener('window:keydown')
+  onVisitorScroll(): void {
+    // Wheel or touchpad movement left over from the click is not a choice to go elsewhere
+    this.visitorScrolled ||= performance.now() - this.openedAt > 1000;
+  }
+
+  /** The program cards load after the first scroll and push the sections below them down */
+  private returnToSection(): void {
+    const section = this.router.parseUrl(this.router.url).fragment;
+    if (section && !this.visitorScrolled) {
+      this.changeDetector.detectChanges();
+      document.getElementById(section)?.scrollIntoView({ behavior: 'instant' });
+    }
+    this.allowSmoothScroll();
+  }
+
+  private allowSmoothScroll(): void {
+    document.documentElement.style.scrollBehavior = '';
+  }
+
+  ngOnDestroy(): void {
+    this.allowSmoothScroll();
+  }
+
   ngOnInit(): void {
+    // Until the cards are in, jump to sections: a moving scroll would aim at the old position
+    document.documentElement.style.scrollBehavior = 'auto';
     this.fetchPrograms();
     this.latestResult = this.resumeAssessmentService.getLatestResult();
   }
@@ -215,19 +199,16 @@ export class HomeComponent implements OnInit, AfterViewChecked {
     this.errorMessage = '';
     this.programService.getAllPrograms().subscribe({
       next: (data) => {
-        if (data && data.length > 0) {
-          this.programs = data;
-        } else {
-          this.programs = this.fallbackPrograms;
-        }
+        this.programs = data ?? [];
         this.filterPrograms();
         this.isLoading = false;
+        this.returnToSection();
       },
       error: (err) => {
-        console.warn('API fetch failed, utilizing fallback data for presentation:', err);
-        this.programs = this.fallbackPrograms;
-        this.filterPrograms();
+        console.error('Could not load programs:', err);
+        this.errorMessage = 'We could not load the programs right now. Please try again in a moment.';
         this.isLoading = false;
+        this.returnToSection();
       }
     });
   }
@@ -369,8 +350,8 @@ export class HomeComponent implements OnInit, AfterViewChecked {
     ).subscribe({
       next: (result) => {
         this.isAssessing = false;
-        if (result && result.id) {
-          this.router.navigate(['/assessments', result.id]);
+        if (result?.token) {
+          this.router.navigate(['/assessments', result.token]);
         }
       },
       error: (err) => {

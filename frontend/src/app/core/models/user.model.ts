@@ -17,7 +17,7 @@ export interface AuthRuntimeConfig {
 }
 
 export interface AssessmentHistoryItem {
-  id: number;
+  token: string;
   fileName: string;
   targetRole: string;
   overallScore: number;

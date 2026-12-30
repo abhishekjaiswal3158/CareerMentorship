@@ -49,6 +49,23 @@
           <p class="description">{{ program.description }}</p>
         </section>
 
+        <section class="content-section" *ngIf="facts.length > 0">
+          <h2>Is this for you?</h2>
+          <dl class="facts">
+            <div *ngFor="let fact of facts"><dt>{{ fact.name }}</dt><dd>{{ fact.text }}</dd></div>
+          </dl>
+        </section>
+
+        <section class="content-section" *ngIf="outcomes.length > 0">
+          <h2>What you will have at the end</h2>
+          <ul class="plain-list"><li *ngFor="let item of outcomes">{{ item }}</li></ul>
+        </section>
+
+        <section class="content-section" *ngIf="weeklyPlan.length > 0">
+          <h2>Week by week</h2>
+          <ol class="plain-list"><li *ngFor="let item of weeklyPlan">{{ item }}</li></ol>
+        </section>
+
         <section class="content-section" *ngIf="parsedDeliverables.length > 0">
           <h2>What you get</h2>
           <div class="deliverables-grid">
@@ -96,7 +113,7 @@
                 <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
                 <circle cx="12" cy="7" r="4"></circle>
               </svg>
-              <span>One-on-one sessions with senior tech mentors</span>
+              <span>{{ program.sessionsInfo || 'One-on-one sessions with a mentor' }}</span>
             </div>
             <div class="highlight-item">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -110,13 +127,12 @@
           </div>
 
           <div class="cta-actions">
-            <button class="btn btn-primary btn-block">Enroll now</button>
-            <button class="btn btn-outline btn-block">Request free counselling call</button>
+            <a *ngIf="program.directEnrollmentEnabled" class="btn btn-primary btn-block" [routerLink]="['/checkout', program.id]">Enroll now</a>
+            <a class="btn btn-outline btn-block" routerLink="/counselling" [queryParams]="{ program: program.id, source: 'PROGRAM_PAGE' }">Request free counselling call</a>
           </div>
 
-          <p class="money-back">
-            7-day money back guarantee if you are not fully satisfied with your first session.
-          </p>
+          <p class="money-back" *ngIf="program.refundTerms">{{ program.refundTerms }}</p>
+          <p class="money-back">Mentorship helps you prepare. It does not guarantee a job.</p>
         </div>
       </aside>
     </div>

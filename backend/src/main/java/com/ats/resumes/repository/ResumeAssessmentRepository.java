@@ -9,6 +9,8 @@ import java.util.List;
 @Repository
 public interface ResumeAssessmentRepository extends JpaRepository<ResumeAssessment, Long> {
     List<ResumeAssessment> findTop10ByOrderByCreatedAtDesc();
+    java.util.Optional<ResumeAssessment> findByPublicToken(String publicToken);
+    List<ResumeAssessment> findByUserIsNullAndCreatedAtBefore(java.time.LocalDateTime cutoff);
     List<ResumeAssessment> findTop20ByUserIdOrderByCreatedAtDesc(Long userId);
 }
 

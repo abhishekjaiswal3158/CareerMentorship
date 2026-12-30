@@ -7,6 +7,11 @@ spring:
   application:
     name: career-mentorship-platform
 
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 11MB
+
   config:
     import:
       - optional:file:.env[.properties]
@@ -56,6 +61,20 @@ app:
     jwk-set-uri: ${ENTRA_JWK_SET_URI:}
     admin-emails: ${AUTH_ADMIN_EMAILS:}
     admin-role-name: ${AUTH_ADMIN_ROLE:Admin}
+    local-enabled: ${LOCAL_AUTH_ENABLED:false}
+    local-jwt-secret: ${LOCAL_JWT_SECRET:}
+    local-session-hours: ${LOCAL_SESSION_HOURS:12}
+    local-admin-email: ${LOCAL_ADMIN_EMAIL:}
+    local-admin-password: ${LOCAL_ADMIN_PASSWORD:}
+  payments:
+    # NONE: enrolling online is closed. TEST: pretend payments, never for the real site.
+    provider: ${PAYMENT_PROVIDER:NONE}
+    webhook-secret: ${PAYMENT_WEBHOOK_SECRET:}
+  privacy:
+    # Days to keep resumes uploaded without an account. 0 keeps them until deleted by hand.
+    anonymous-resume-days: ${ANONYMOUS_RESUME_DAYS:0}
+  rate-limit:
+    enabled: ${RATE_LIMIT_ENABLED:true}
   knowledge:
     ingestion:
       enabled: ${KNOWLEDGE_INGESTION_ENABLED:true}

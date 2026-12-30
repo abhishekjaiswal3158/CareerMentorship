@@ -10,8 +10,15 @@ import {
 import { BehaviorSubject, Observable, firstValueFrom, of } from 'rxjs';
 import { catchError, filter, map } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
+import { Router } from '@angular/router';
 import { AssessmentHistoryItem, UserProfile } from '../models/user.model';
+import { safeReturnUrl } from '../services/platform.service';
 import { getResolvedMsalSettings } from './auth.config';
+
+/** What the site needs to know about whoever is signed in, with Microsoft or with email and password. */
+export type SignedInAccount = Pick<AccountInfo, 'username' | 'name' | 'localAccountId'>;
+
+const LOCAL_TOKEN_KEY = 'techcounsel.session';
 
 @Injectable({
   providedIn: 'root'
@@ -20,7 +27,7 @@ export class AuthService {
   private readonly apiBase = `${environment.apiUrl}/api/v1/auth`;
   private initialized = false;
 
-  private readonly accountSubject = new BehaviorSubject<AccountInfo | null>(null);
+  private readonly accountSubject = new BehaviorSubject<SignedInAccount | null>(null);
   private readonly profileSubject = new BehaviorSubject<UserProfile | null>(null);
   private readonly authNoticeSubject = new BehaviorSubject<string | null>(null);
 
@@ -31,7 +38,8 @@ export class AuthService {
   constructor(
     private msalService: MsalService,
     private msalBroadcastService: MsalBroadcastService,
-    private http: HttpClient
+    private http: HttpClient,
+    private router: Router
   ) {}
 
   isConfigured(): boolean {
@@ -46,7 +54,7 @@ export class AuthService {
     return Boolean(this.profileSubject.value?.admin);
   }
 
-  getActiveAccount(): AccountInfo | null {
+  getActiveAccount(): SignedInAccount | null {
     return this.accountSubject.value;
   }
 
@@ -80,6 +88,7 @@ export class AuthService {
     this.initialized = true;
 
     if (!this.isConfigured()) {
+      this.restoreLocalSession();
       return;
     }
 
@@ -111,11 +120,10 @@ export class AuthService {
       .subscribe(() => this.syncActiveAccount());
   }
 
-  login(): void {
+  /** Opens the login page, or Microsoft sign-in where that is set up, then comes back to returnUrl. */
+  login(returnUrl = this.router.url): void {
     if (!this.isConfigured()) {
-      this.authNoticeSubject.next(
-        'Microsoft Entra External ID is not configured yet. Add ENTRA_CIAM_SUBDOMAIN, ENTRA_TENANT_ID, and ENTRA_CLIENT_ID in backend/.env (or frontend environment.ts) to enable Email/OTP/Google sign-in.'
-      );
+      this.router.navigate(['/login'], { queryParams: { returnUrl: safeReturnUrl(returnUrl) } });
       return;
     }
 
@@ -125,7 +133,7 @@ export class AuthService {
       ? ['openid', 'profile', 'email', settings.apiScope]
       : ['openid', 'profile', 'email'];
 
-    this.msalService.loginRedirect({ scopes });
+    this.msalService.loginRedirect({ scopes, redirectStartPage: window.location.origin + returnUrl });
   }
 
   logout(): void {
@@ -133,6 +141,8 @@ export class AuthService {
     this.accountSubject.next(null);
 
     if (!this.isConfigured()) {
+      localStorage.removeItem(LOCAL_TOKEN_KEY);
+      this.router.navigateByUrl('/');
       return;
     }
 
@@ -146,7 +156,7 @@ export class AuthService {
 
   async getAccessToken(interactiveOnRequired = false): Promise<string | null> {
     if (!this.isConfigured()) {
-      return null;
+      return this.readLocalToken();
     }
 
     const account =
@@ -194,6 +204,64 @@ export class AuthService {
     return this.http.get<any>(`${this.apiBase}/my-assessments`).pipe(
       map((res) => (res && res.data ? res.data : (Array.isArray(res) ? res : [])) as AssessmentHistoryItem[])
     );
+  }
+
+  async loginWithPassword(email: string, password: string): Promise<void> {
+    await this.startLocalSession(this.http.post<any>(`${this.apiBase}/login`, { email, password }));
+  }
+
+  async register(name: string, email: string, password: string): Promise<void> {
+    await this.startLocalSession(this.http.post<any>(`${this.apiBase}/register`, { name, email, password }));
+  }
+
+  /** The server no longer accepts this session. */
+  endExpiredSession(): void {
+    if (this.isConfigured() || !this.isLoggedIn()) {
+      return;
+    }
+    localStorage.removeItem(LOCAL_TOKEN_KEY);
+    this.accountSubject.next(null);
+    this.profileSubject.next(null);
+    this.login();
+  }
+
+  private async startLocalSession(request: Observable<any>): Promise<void> {
+    const token = (await firstValueFrom(request)).data.token as string;
+    localStorage.setItem(LOCAL_TOKEN_KEY, token);
+    this.restoreLocalSession();
+    await firstValueFrom(this.fetchProfile());
+  }
+
+  private restoreLocalSession(): void {
+    const token = this.readLocalToken();
+    if (!token) {
+      return;
+    }
+    const claims = this.readClaims(token);
+    this.accountSubject.next({ username: claims['email'], name: claims['name'], localAccountId: claims['sub'] });
+    this.fetchProfile().subscribe();
+  }
+
+  private readLocalToken(): string | null {
+    const token = localStorage.getItem(LOCAL_TOKEN_KEY);
+    if (!token) {
+      return null;
+    }
+    try {
+      if (Number(this.readClaims(token)['exp']) * 1000 > Date.now()) {
+        return token;
+      }
+    } catch {
+      // Damaged token: remove it below
+    }
+    localStorage.removeItem(LOCAL_TOKEN_KEY);
+    return null;
+  }
+
+  private readClaims(token: string): Record<string, any> {
+    const part = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const bytes = Uint8Array.from(atob(part), c => c.charCodeAt(0));
+    return JSON.parse(new TextDecoder().decode(bytes));
   }
 
   private syncActiveAccount(): void {

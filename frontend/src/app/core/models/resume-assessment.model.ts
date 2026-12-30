@@ -35,7 +35,8 @@ export interface ResumeFeedback {
 }
 
 export interface ResumeAssessment {
-  id: number;
+  /** Private address of the report */
+  token: string;
   fileName: string;
   targetRole: string;
   overallScore: number;
@@ -48,7 +49,7 @@ export interface ResumeAssessment {
 
 /** The few details of the last result that the home page card shows. */
 export interface LatestResult {
-  id: number;
+  token: string;
   fileName: string;
   overallScore: number;
   passing: boolean;

@@ -84,7 +84,7 @@
         </div>
 
         <ng-container *ngIf="shownResult as result">
-          <a [routerLink]="['/assessments', result.id]" class="btn btn-primary btn-block btn-lg preview-link">View full report</a>
+          <a [routerLink]="['/assessments', result.token]" class="btn btn-primary btn-block btn-lg preview-link">View full report</a>
           <p class="recommendation" *ngIf="result.recommendedTitle">Recommended for you: <strong>{{ result.recommendedTitle }}</strong></p>
           <button type="button" class="link-btn check-another" (click)="openFilePicker()">Check another resume</button>
         </ng-container>
@@ -119,6 +119,9 @@
             ></textarea>
           </div>
 
+          <p class="checker__consent">
+            An outside AI service reads your resume text to write the report. <a routerLink="/privacy">How we use it</a>
+          </p>
           <button
             type="button"
             class="btn btn-primary btn-block btn-lg analyze-btn"
@@ -176,7 +179,32 @@
         </app-program-card>
       </div>
 
-      <div class="empty-state" *ngIf="!isLoading && filteredPrograms.length === 0">
+      <div class="empty-state" *ngIf="!isLoading && errorMessage">
+        <p>{{ errorMessage }}</p>
+        <button class="btn btn-outline btn-sm" (click)="fetchPrograms()">Try again</button>
+      </div>
+
+      <form class="finder" *ngIf="!isLoading && !errorMessage">
+        <fieldset>
+          <legend>Which program is right for me?</legend>
+          <label *ngFor="let option of finderOptions">
+            <input type="radio" name="finder" [value]="option.key" [(ngModel)]="finderChoice">
+            <span>{{ option.label }}</span>
+          </label>
+        </fieldset>
+        <div class="finder__answer" role="status">
+          <ng-container *ngIf="finderProgram as match">
+            <p>A good place to start: <strong>{{ match.title }}</strong></p>
+            <button type="button" class="btn btn-primary" (click)="openProgramDetail(match)">See this program</button>
+          </ng-container>
+          <ng-container *ngIf="finderChoice && !finderProgram">
+            <p>A short call will help you choose. It is free.</p>
+            <a routerLink="/counselling" [queryParams]="{ source: 'PROGRAM_FINDER' }" class="btn btn-primary">Request counselling</a>
+          </ng-container>
+        </div>
+      </form>
+
+      <div class="empty-state" *ngIf="!isLoading && !errorMessage && filteredPrograms.length === 0">
         <p>There are no programs in this category right now.</p>
         <button class="btn btn-outline btn-sm" (click)="selectCategory('ALL')">View all programs</button>
       </div>
@@ -195,6 +223,20 @@
           <h3>{{ step.title }}</h3>
           <p>{{ step.text }}</p>
         </li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- Same five steps, in the same order, as the student dashboard -->
+  <section id="after-you-join" class="inside-section" aria-labelledby="inside-title">
+    <div class="container inside">
+      <div class="section-head">
+        <h2 id="inside-title">What happens after you join</h2>
+        <p>Every program has the same five steps. A mentor checks each one, and you see your progress in your dashboard.</p>
+        <a routerLink="/counselling" class="btn btn-outline">Ask a counsellor</a>
+      </div>
+      <ol class="inside__list">
+        <li *ngFor="let step of programSteps"><strong>{{ step.title }}</strong><span>{{ step.text }}</span></li>
       </ol>
     </div>
   </section>

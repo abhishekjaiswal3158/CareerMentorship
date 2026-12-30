@@ -16,6 +16,7 @@
   }
 
   &__brand {
+    flex-shrink: 0;
     display: flex;
     align-items: center;
     gap: 0.625rem;
@@ -57,9 +58,9 @@
   &__links {
     display: flex;
     align-items: center;
-    gap: 2rem;
+    gap: 1.1rem;
     margin-left: auto;
-    margin-right: 1.75rem;
+    margin-right: 1rem;
 
     li a {
       font-size: 0.9375rem;
@@ -68,6 +69,7 @@
       transition: color var(--transition-fast);
       position: relative;
       padding: 0.25rem 0;
+      white-space: nowrap;
 
       &::after {
         content: '';
@@ -102,6 +104,11 @@
     font-size: 0.875rem;
     padding: 0.5625rem 1rem;
     cursor: pointer;
+  }
+
+  &__cta {
+    font-size: 0.875rem;
+    padding: 0.625rem 1rem;
   }
 
   &__user-menu-wrap {
@@ -139,13 +146,6 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-  }
-
-  &__user-name {
-    max-width: 140px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   &__user-dropdown {
@@ -298,9 +298,23 @@
     flex-direction: column;
     gap: 0;
 
-    li a {
+    li button {
+      width: 100%;
+      text-align: left;
+    }
+
+    li.navbar__mobile-cta a {
+      margin-top: 1.25rem;
+      padding: 0.85rem 1rem;
+      border-bottom: 0;
+      color: #ffffff;
+      display: flex;
+    }
+
+    li a:not(.btn),
+    li button {
       display: block;
-      padding: 1rem 0;
+      padding: 0.85rem 0;
       font-size: 1.125rem;
       font-weight: 500;
       color: var(--color-text);
@@ -333,7 +347,7 @@
 }
 
 /* Responsive */
-@media (max-width: 1024px) {
+@media (max-width: 1199px) {
   .navbar {
     &__links {
       display: none;
@@ -353,7 +367,7 @@
   }
 }
 
-@media (min-width: 1025px) {
+@media (min-width: 1200px) {
   .navbar__mobile-menu {
     display: none !important;
   }

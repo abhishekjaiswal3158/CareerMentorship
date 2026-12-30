@@ -1,6 +1,6 @@
 import { Component, HostListener } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { RouterLink, RouterLinkActive } from '@angular/router';
+import { IsActiveMatchOptions, RouterLink, RouterLinkActive } from '@angular/router';
 import { AuthService } from '../../../core/auth/auth.service';
 
 @Component({
@@ -11,6 +11,8 @@ import { AuthService } from '../../../core/auth/auth.service';
   styleUrl: './navbar.component.scss'
 })
 export class NavbarComponent {
+  /** Marks only the link whose section is open; Home is marked when no section is open */
+  readonly exactSection: IsActiveMatchOptions = { paths: 'exact', queryParams: 'ignored', fragment: 'exact', matrixParams: 'ignored' };
   isMobileMenuOpen = false;
   isUserMenuOpen = false;
 

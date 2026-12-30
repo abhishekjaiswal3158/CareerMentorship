@@ -12,7 +12,7 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 @Builder
 public class AssessmentHistoryDto {
-    private Long id;
+    private String token;
     private String fileName;
     private String targetRole;
     private Integer overallScore;

@@ -9,4 +9,6 @@ import java.util.Optional;
 @Repository
 public interface UserAccountRepository extends JpaRepository<UserAccount, Long> {
     Optional<UserAccount> findByEntraSubject(String entraSubject);
+    Optional<UserAccount> findByLocalEmail(String localEmail);
+    Optional<UserAccount> findFirstByEmailIgnoreCaseOrderById(String email);
 }

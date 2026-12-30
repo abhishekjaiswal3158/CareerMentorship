@@ -63,6 +63,20 @@ public class ResumeParserService {
             throw new IllegalArgumentException("Please select a resume file to upload.");
         }
 
+        // The name can lie, so check how the file really starts: %PDF for PDF, PK for DOCX
+        String name = file.getOriginalFilename() == null ? "" : file.getOriginalFilename().toLowerCase(Locale.ROOT);
+        byte[] start = new byte[1024];
+        int read;
+        try (java.io.InputStream in = file.getInputStream()) {
+            read = in.readNBytes(start, 0, start.length);
+        } catch (java.io.IOException ex) {
+            throw new IllegalArgumentException("Unable to read this file. Please try again.");
+        }
+        String head = new String(start, 0, read, java.nio.charset.StandardCharsets.ISO_8859_1);
+        if ((name.endsWith(".pdf") && !head.contains("%PDF")) || (name.endsWith(".docx") && !head.startsWith("PK"))) {
+            throw new IllegalArgumentException("This file is not a real PDF or DOCX. Please upload another file.");
+        }
+
         if (file.getSize() > MAX_FILE_SIZE) {
             throw new IllegalArgumentException("File size exceeds 10MB limit. Current size: " + (file.getSize() / (1024 * 1024)) + "MB.");
         }

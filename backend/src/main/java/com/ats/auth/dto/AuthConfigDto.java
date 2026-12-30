@@ -12,6 +12,7 @@ import lombok.NoArgsConstructor;
 public class AuthConfigDto {
     private boolean authEnabled;
     private boolean entraConfigured;
+    private boolean localEnabled;
     private String authority;
     private String clientId;
     private String apiScope;

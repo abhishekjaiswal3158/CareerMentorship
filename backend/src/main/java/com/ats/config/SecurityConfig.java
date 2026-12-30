@@ -2,6 +2,7 @@ package com.ats.config;
 
 import com.ats.auth.AuthProperties;
 import com.ats.auth.service.AuthService;
+import com.ats.auth.service.LocalAuthService;
 import com.ats.programs.dto.ApiResponse;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletResponse;
@@ -26,7 +27,13 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+import com.nimbusds.jwt.JWTParser;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+
+import javax.crypto.spec.SecretKeySpec;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.text.ParseException;
 import java.util.*;
 
 @Configuration
@@ -64,9 +71,14 @@ public class SecurityConfig {
                     .requestMatchers(HttpMethod.GET, "/api/v1/programs", "/api/v1/programs/**").permitAll()
                     .requestMatchers(HttpMethod.GET, "/api/v1/resume-assessments/ai-status").permitAll()
                     .requestMatchers(HttpMethod.GET, "/api/v1/resume-assessments/*").permitAll()
+                    .requestMatchers(HttpMethod.DELETE, "/api/v1/resume-assessments/*").permitAll()
                     .requestMatchers(HttpMethod.POST, "/api/v1/resume-assessments").permitAll()
                     .requestMatchers(HttpMethod.POST, "/api/v1/chatbot/**").permitAll()
-                    .requestMatchers(HttpMethod.POST, "/api/v1/chat/lead").permitAll()
+                    .requestMatchers(HttpMethod.POST, "/api/v1/chat/lead", "/api/v1/leads", "/api/v1/counselling-requests", "/api/v1/privacy/requests").permitAll()
+                    .requestMatchers(HttpMethod.GET, "/api/v1/mentors", "/api/v1/premium-services").permitAll()
+                    // Called by the payment provider. The signature is checked in PaymentService
+                    .requestMatchers(HttpMethod.POST, "/api/v1/payments/webhook").permitAll()
+                    .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login").permitAll()
                     .requestMatchers("/api/v1/whatsapp/**").permitAll()
                     .requestMatchers(HttpMethod.GET, "/api/v1/auth/config").permitAll()
                     .requestMatchers("/h2-console/**").permitAll()
@@ -102,6 +114,27 @@ public class SecurityConfig {
     @Bean
     @ConditionalOnMissingBean(JwtDecoder.class)
     public JwtDecoder jwtDecoder() {
+        JwtDecoder entra = entraDecoder();
+        if (!authProperties.isLocalEnabled()) {
+            return entra;
+        }
+        SecretKeySpec key = new SecretKeySpec(
+            authProperties.getLocalJwtSecret().getBytes(StandardCharsets.UTF_8), "HmacSHA256");
+        NimbusJwtDecoder local = NimbusJwtDecoder.withSecretKey(key).macAlgorithm(MacAlgorithm.HS256).build();
+        local.setJwtValidator(JwtValidators.createDefaultWithIssuer(LocalAuthService.ISSUER));
+        return token -> {
+            // Each decoder accepts only its own algorithm, so one kind of token can never pass as the other
+            String algorithm;
+            try {
+                algorithm = JWTParser.parse(token).getHeader().getAlgorithm().getName();
+            } catch (ParseException ex) {
+                throw new BadJwtException("Malformed token");
+            }
+            return "HS256".equals(algorithm) ? local.decode(token) : entra.decode(token);
+        };
+    }
+
+    private JwtDecoder entraDecoder() {
         if (!authProperties.isEntraConfigured()) {
             return token -> {
                 throw new BadJwtException(

@@ -22,6 +22,14 @@ public class ProgramDetailDto {
     private Integer durationInWeeks;
     private String deliverables;
     private String faqs;
+    private String audience;
+    private String eligibility;
+    private String programFormat;
+    private String sessionsInfo;
+    private String outcomes;
+    private String weeklyPlan;
+    private String refundTerms;
+    private String studyResources;
     private boolean directEnrollmentEnabled;
     private boolean published;
 }

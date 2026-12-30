@@ -1,0 +1,147 @@
+<div class="page">
+  <div class="container">
+    <div class="page-head row row-between">
+      <h1>{{ data ? 'Hello, ' + data.name : 'My dashboard' }}</h1>
+      <div class="row">
+        @if (studentCount) { <a routerLink="/mentor" class="btn btn-outline btn-sm">My students ({{ studentCount }})</a> }
+        <a routerLink="/my-assessments" class="btn btn-outline btn-sm">My resume reports</a>
+      </div>
+    </div>
+
+    @if (error) { <p class="notice bad" role="alert">{{ error }}</p> }
+    @if (!data && !error) { <p>Loading your dashboard</p> }
+
+    @if (data) {
+      @if (data.enrollments.length === 0) {
+        <div class="panel stack">
+          <h2>You have not joined a program yet</h2>
+          <p>Pick a program to get your five steps, or start with a free resume check.</p>
+          <div class="row">
+            <a routerLink="/" fragment="programs" class="btn btn-primary">See programs</a>
+            <a routerLink="/counselling" [queryParams]="{ source: 'DASHBOARD' }" class="btn btn-outline">Request counselling</a>
+          </div>
+        </div>
+      }
+
+      @for (e of data.enrollments; track e.id) {
+        <section class="program" [attr.aria-labelledby]="'p' + e.id">
+          <div class="row row-between">
+            <div>
+              <h2 [id]="'p' + e.id">{{ e.programTitle }}</h2>
+              <p class="muted">Joined {{ e.activatedAt | date: 'mediumDate' }}</p>
+            </div>
+            <p class="done"><strong>{{ e.completedSteps }} of 5</strong> steps done</p>
+          </div>
+          <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="e.progressPercent"
+               [attr.aria-label]="e.programTitle + ' progress'"><div [style.width.%]="e.progressPercent"></div></div>
+          @if (nextStep(e); as next) {
+            <p class="next">Next: <strong>{{ next.title }}</strong></p>
+          } @else {
+            <p class="next"><strong>All five steps are complete. Well done.</strong></p>
+          }
+
+          <ol class="steps">
+            @for (s of e.steps; track s.code) {
+              <li [class.complete]="s.status === 'COMPLETED'" [class.locked]="!s.actionable">
+                <span class="mark" aria-hidden="true">
+                  @if (s.status === 'COMPLETED') {
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
+                  } @else { {{ s.sequence }} }
+                </span>
+                <details [open]="s.actionable && s.status !== 'COMPLETED'">
+                  <summary>
+                    <span class="step-title">{{ s.title }}</span>
+                    <span class="tag" [class.good]="s.status === 'COMPLETED'" [class.busy]="s.status === 'IN_PROGRESS'">{{ statusText(s) }}</span>
+                  </summary>
+                  <div class="step-body stack">
+                    <p>{{ s.description }}</p>
+                    @if (s.completedAt) { <p class="muted">Completed on {{ s.completedAt | date: 'mediumDate' }}</p> }
+                    @if (!s.actionable) { <p class="muted">Opens when the step before it is complete.</p> }
+                    @if (s.sessionAt) {
+                      <p><strong>Session:</strong> {{ s.sessionAt | date: 'EEE d MMM y, h:mm a' }}
+                        @if (s.meetingLink) { <a class="text-link" [href]="s.meetingLink" target="_blank" rel="noopener noreferrer">Join the meeting</a> }
+                      </p>
+                    } @else if (s.interview && s.actionable && s.status !== 'COMPLETED') {
+                      <p class="muted">Your mentor will add the date here. Send a note with times that suit you.</p>
+                    }
+                    @if (s.code === 'STUDY_MATERIAL' && s.actionable) {
+                      @if (toList(e.studyResources).length) {
+                        <ul class="resources">
+                          @for (r of toList(e.studyResources); track r) {
+                            <li>@if (isWebLink(r)) { <a class="text-link" [href]="r" target="_blank" rel="noopener noreferrer">{{ r }}</a> } @else { {{ r }} }</li>
+                          }
+                        </ul>
+                      } @else { <p class="muted">Your mentor will share the material for your program here.</p> }
+                    }
+                    @if (s.feedback) { <div class="feedback"><strong>Mentor feedback</strong><p>{{ s.feedback }}</p></div> }
+                    @if (s.actionable && s.status === 'NOT_STARTED') {
+                      <button type="button" class="btn btn-primary btn-sm" [disabled]="busy" (click)="submit(e, s)">Start this step</button>
+                    }
+                    @if (s.status === 'IN_PROGRESS') {
+                      <form class="stack" (ngSubmit)="submit(e, s)">
+                        <div class="field">
+                          <label [for]="'n' + key(e, s)">Note for your mentor</label>
+                          <textarea [id]="'n' + key(e, s)" name="note" rows="3" maxlength="4000" [(ngModel)]="drafts[key(e, s)].note"></textarea>
+                        </div>
+                        <div class="field">
+                          <label [for]="'l' + key(e, s)">Link to your work (optional)</label>
+                          <input [id]="'l' + key(e, s)" name="link" type="url" maxlength="500" placeholder="https://" [(ngModel)]="drafts[key(e, s)].link">
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-sm" [disabled]="busy">{{ s.submittedAt ? 'Update' : 'Send for review' }}</button>
+                        @if (s.submittedAt) { <p class="muted">Sent on {{ s.submittedAt | date: 'd MMM y, h:mm a' }}. Your mentor marks the step complete.</p> }
+                      </form>
+                    }
+                    @if (stepErrors[key(e, s)]) { <p class="notice bad" role="alert">{{ stepErrors[key(e, s)] }}</p> }
+                  </div>
+                </details>
+              </li>
+            }
+          </ol>
+
+          @for (p of e.premium; track p.code) {
+            <div class="premium">
+              <div>
+                <p class="premium-kind">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                    <rect x="4" y="11" width="16" height="10" rx="2"/><path [attr.d]="p.unlocked ? 'M8 11V7a4 4 0 0 1 7.5-2' : 'M8 11V7a4 4 0 0 1 8 0v4'"/>
+                  </svg>
+                  {{ p.unlocked ? 'Unlocked' : 'Optional extra, locked' }}
+                </p>
+                <h3>{{ p.title }}</h3>
+                <p>{{ p.description }}</p>
+                @if (p.expiresAt) { <p class="muted">Open until {{ p.expiresAt | date: 'mediumDate' }}</p> }
+                @if (premiumText[e.id + '-' + p.code]; as text) {
+                  <div class="feedback"><p>{{ text }}</p>
+                    <a class="btn btn-primary btn-sm" routerLink="/counselling" [queryParams]="{ program: e.programId, source: 'DASHBOARD', goal: 'Book a session: ' + p.title }">Ask for a session</a>
+                  </div>
+                }
+              </div>
+              @if (p.unlocked) {
+                @if (!premiumText[e.id + '-' + p.code]) { <button type="button" class="btn btn-primary" (click)="openPremium(e, p)">Open</button> }
+              } @else {
+                <a class="btn btn-outline" [routerLink]="['/checkout/premium', e.id, p.code]">Unlock for {{ money(p.price, p.currency) }}</a>
+              }
+            </div>
+          }
+        </section>
+      }
+
+      @if (data.notifications.length) {
+        <section class="panel" aria-labelledby="updates">
+          <div class="row row-between"><h2 id="updates">Updates</h2>
+            @if (hasUnread()) { <button type="button" class="text-link" (click)="markRead()">Mark all as read</button> }
+          </div>
+          <ul class="updates">
+            @for (n of data.notifications; track n.id) {
+              <li [class.unread]="!n.readAt">
+                <strong>{{ n.title }}</strong>@if (!n.readAt) { <span class="tag good">New</span> }
+                @if (n.body) { <p>{{ n.body }}</p> }
+                <p class="muted">{{ n.createdAt | date: 'd MMM y, h:mm a' }}</p>
+              </li>
+            }
+          </ul>
+        </section>
+      }
+    }
+  </div>
+</div>

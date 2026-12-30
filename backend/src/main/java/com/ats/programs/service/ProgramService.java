@@ -1,6 +1,9 @@
 package com.ats.programs.service;
 
+import com.ats.common.exception.ApiException;
 import com.ats.common.exception.ResourceNotFoundException;
+import com.ats.enrollment.EnrollmentRepository;
+import com.ats.payments.PurchaseOrderRepository;
 import com.ats.programs.dto.*;
 import com.ats.programs.entity.Program;
 import com.ats.programs.repository.ProgramRepository;
@@ -16,6 +19,8 @@ import java.util.stream.Collectors;
 public class ProgramService {
 
     private final ProgramRepository programRepository;
+    private final PurchaseOrderRepository orderRepository;
+    private final EnrollmentRepository enrollmentRepository;
 
     private static final int SUMMARY_DESCRIPTION_LENGTH = 200;
 
@@ -72,6 +77,14 @@ public class ProgramService {
                 .durationInWeeks(request.getDurationInWeeks())
                 .deliverables(request.getDeliverables())
                 .faqs(request.getFaqs())
+                .audience(request.getAudience())
+                .eligibility(request.getEligibility())
+                .programFormat(request.getProgramFormat())
+                .sessionsInfo(request.getSessionsInfo())
+                .outcomes(request.getOutcomes())
+                .weeklyPlan(request.getWeeklyPlan())
+                .refundTerms(request.getRefundTerms())
+                .studyResources(request.getStudyResources())
                 .directEnrollmentEnabled(request.isDirectEnrollmentEnabled())
                 .published(request.isPublished())
                 .build();
@@ -109,6 +122,30 @@ public class ProgramService {
         if (request.getFaqs() != null) {
             program.setFaqs(request.getFaqs());
         }
+        if (request.getAudience() != null) {
+            program.setAudience(request.getAudience());
+        }
+        if (request.getEligibility() != null) {
+            program.setEligibility(request.getEligibility());
+        }
+        if (request.getProgramFormat() != null) {
+            program.setProgramFormat(request.getProgramFormat());
+        }
+        if (request.getSessionsInfo() != null) {
+            program.setSessionsInfo(request.getSessionsInfo());
+        }
+        if (request.getOutcomes() != null) {
+            program.setOutcomes(request.getOutcomes());
+        }
+        if (request.getWeeklyPlan() != null) {
+            program.setWeeklyPlan(request.getWeeklyPlan());
+        }
+        if (request.getRefundTerms() != null) {
+            program.setRefundTerms(request.getRefundTerms());
+        }
+        if (request.getStudyResources() != null) {
+            program.setStudyResources(request.getStudyResources());
+        }
         if (request.getDirectEnrollmentEnabled() != null) {
             program.setDirectEnrollmentEnabled(request.getDirectEnrollmentEnabled());
         }
@@ -132,6 +169,9 @@ public class ProgramService {
     public void deleteProgram(Long id) {
         Program program = programRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Program", "id", id));
+        if (orderRepository.existsByProgramId(id) || enrollmentRepository.existsByProgramId(id)) {
+            throw ApiException.conflict("Students have joined this program, so its records must stay. Unpublish it instead.");
+        }
         programRepository.delete(program);
     }
 
@@ -149,6 +189,7 @@ public class ProgramService {
                 .currency(program.getCurrency())
                 .durationInWeeks(program.getDurationInWeeks())
                 .directEnrollmentEnabled(program.isDirectEnrollmentEnabled())
+                .published(program.isPublished())
                 .build();
     }
 
@@ -163,6 +204,14 @@ public class ProgramService {
                 .durationInWeeks(program.getDurationInWeeks())
                 .deliverables(program.getDeliverables())
                 .faqs(program.getFaqs())
+                .audience(program.getAudience())
+                .eligibility(program.getEligibility())
+                .programFormat(program.getProgramFormat())
+                .sessionsInfo(program.getSessionsInfo())
+                .outcomes(program.getOutcomes())
+                .weeklyPlan(program.getWeeklyPlan())
+                .refundTerms(program.getRefundTerms())
+                .studyResources(program.getStudyResources())
                 .directEnrollmentEnabled(program.isDirectEnrollmentEnabled())
                 .published(program.isPublished())
                 .build();

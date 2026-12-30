@@ -30,6 +30,7 @@ public class AuthService {
         return AuthConfigDto.builder()
             .authEnabled(authProperties.isEnabled())
             .entraConfigured(authProperties.isEntraConfigured())
+            .localEnabled(authProperties.isLocalEnabled())
             .authority(authProperties.resolveAuthority())
             .clientId(authProperties.getClientId() != null ? authProperties.getClientId().trim() : "")
             .apiScope(authProperties.resolveFullApiScope())
@@ -52,6 +53,11 @@ public class AuthService {
             }
         } else if (rolesObj instanceof String roleStr && roleStr.trim().equalsIgnoreCase(adminRoleName)) {
             return true;
+        }
+
+        // Local emails are typed in by the user and not verified, so they never grant admin rights
+        if (LocalAuthService.ISSUER.equals(jwt.getClaimAsString("iss"))) {
+            return false;
         }
 
         String email = extractEmail(jwt);
@@ -136,7 +142,7 @@ public class AuthService {
         String programTitle = assessment.getRecommendedProgram() != null
             ? assessment.getRecommendedProgram().getTitle() : null;
         return AssessmentHistoryDto.builder()
-            .id(assessment.getId())
+            .token(assessment.getPublicToken())
             .fileName(fileName)
             .targetRole(assessment.getTargetRole())
             .overallScore(assessment.getOverallScore())

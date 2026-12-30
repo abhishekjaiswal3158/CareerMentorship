@@ -1,6 +1,8 @@
 package com.ats.auth;
 
+import jakarta.annotation.PostConstruct;
 import lombok.Data;
+import lombok.ToString;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 
@@ -24,6 +26,22 @@ public class AuthProperties {
     private String jwkSetUri = "";
     private List<String> adminEmails = new ArrayList<>();
     private String adminRoleName = "Admin";
+
+    /** Email and password accounts. Off by default. */
+    private boolean localEnabled = false;
+    /** At least 32 characters. Keep it in the server settings, never in the code. */
+    private String localJwtSecret = "";
+    private int localSessionHours = 12;
+    private String localAdminEmail = "";
+    @ToString.Exclude
+    private String localAdminPassword = "";
+
+    @PostConstruct
+    void checkLocalSettings() {
+        if (localEnabled && (localJwtSecret == null || localJwtSecret.length() < 32)) {
+            throw new IllegalStateException("LOCAL_JWT_SECRET must have at least 32 characters when local accounts are on");
+        }
+    }
 
     public String resolveAuthority() {
         String sub = trimOrEmpty(subdomain);

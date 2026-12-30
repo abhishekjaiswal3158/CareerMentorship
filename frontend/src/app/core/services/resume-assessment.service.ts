@@ -28,9 +28,19 @@ export class ResumeAssessmentService {
     );
   }
 
-  getAssessmentById(id: number): Observable<ResumeAssessment> {
-    return this.http.get<any>(`${this.apiUrl}/${id}`).pipe(
+  getAssessment(token: string): Observable<ResumeAssessment> {
+    return this.http.get<any>(`${this.apiUrl}/${encodeURIComponent(token)}`).pipe(
       map(res => (res && res.data) ? res.data : res)
+    );
+  }
+
+  deleteAssessment(token: string): Observable<unknown> {
+    return this.http.delete(`${this.apiUrl}/${encodeURIComponent(token)}`).pipe(
+      tap(() => {
+        if (this.getLatestResult()?.token === token) {
+          sessionStorage.removeItem(this.latestResultKey);
+        }
+      })
     );
   }
 
@@ -38,18 +48,19 @@ export class ResumeAssessmentService {
   getLatestResult(): LatestResult | null {
     try {
       const saved = sessionStorage.getItem(this.latestResultKey);
-      return saved ? JSON.parse(saved) : null;
+      const result: LatestResult | null = saved ? JSON.parse(saved) : null;
+      return result?.token ? result : null;
     } catch {
       return null;
     }
   }
 
   private saveLatestResult(result: ResumeAssessment): void {
-    if (!result?.id) {
+    if (!result?.token) {
       return;
     }
     const latest: LatestResult = {
-      id: result.id,
+      token: result.token,
       fileName: result.fileName,
       overallScore: result.overallScore,
       passing: result.passing,

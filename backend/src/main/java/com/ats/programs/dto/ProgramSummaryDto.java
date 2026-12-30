@@ -21,4 +21,5 @@ public class ProgramSummaryDto {
     private String currency;
     private Integer durationInWeeks;
     private boolean directEnrollmentEnabled;
+    private boolean published;
 }

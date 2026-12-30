@@ -41,7 +41,7 @@
           <p class="meta">{{ item.createdAt | date:'medium' }}</p>
         </div>
 
-        <a [routerLink]="['/assessments', item.id]" class="btn btn-outline btn-sm">
+        <a [routerLink]="['/assessments', item.token]" class="btn btn-outline btn-sm">
           View report
         </a>
       </article>

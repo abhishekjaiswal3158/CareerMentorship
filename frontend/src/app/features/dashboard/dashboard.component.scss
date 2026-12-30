@@ -1,0 +1,28 @@
+.program { border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: clamp(1.1rem, 3vw, 2rem); margin-bottom: 1.5rem; }
+.done strong { color: var(--color-heading); font-size: 1.25rem; }
+.progress { height: 10px; border-radius: 5px; background: #e4e9e8; margin: 1rem 0 0.75rem; overflow: hidden; }
+.progress div { height: 100%; background: var(--color-primary); }
+.next { margin-bottom: 1.25rem; }
+
+.steps > li { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 1rem; padding: 0.35rem 0; position: relative; }
+.steps > li:not(:last-child)::before { content: ''; position: absolute; left: 17px; top: 48px; bottom: -10px; width: 2px; background: var(--color-border); }
+.steps > li.complete:not(:last-child)::before { background: var(--color-primary); }
+.mark { width: 36px; height: 36px; margin-top: 0.4rem; border-radius: 50%; display: grid; place-items: center; font-weight: 700; border: 2px solid var(--color-navy); color: var(--color-navy); background: #fff; }
+.complete .mark { background: var(--color-primary); border-color: var(--color-primary); color: #fff; }
+.locked .mark { border-color: #a7b0ae; color: var(--color-text-light); }
+summary { cursor: pointer; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.7rem 0; list-style: none; }
+summary::-webkit-details-marker { display: none; }
+.step-title { font-weight: 600; font-size: 1.0625rem; color: var(--color-heading); }
+summary:hover .step-title { text-decoration: underline; text-underline-offset: 3px; }
+.step-body { padding: 0.25rem 0 1.25rem; max-width: 42rem; }
+.resources { list-style: disc; padding-left: 1.25rem; overflow-wrap: anywhere; }
+.feedback { background: var(--color-primary-50); border-radius: var(--radius-md); padding: 1rem; }
+.feedback p { white-space: pre-line; margin: 0.25rem 0 0.75rem; }
+
+.premium { margin-top: 1.25rem; padding: 1.25rem; border: 1px dashed #8a9693; border-radius: var(--radius-md); display: flex; flex-wrap: wrap; gap: 1.25rem; align-items: center; justify-content: space-between; }
+.premium > div { flex: 1 1 22rem; }
+.premium-kind { display: flex; align-items: center; gap: 0.4rem; font-size: 0.9375rem; font-weight: 600; color: var(--color-navy); }
+
+.updates li { padding: 0.85rem 0; border-bottom: 1px solid var(--color-border); }
+.updates li:last-child { border-bottom: 0; }
+.updates .tag { margin-left: 0.5rem; }

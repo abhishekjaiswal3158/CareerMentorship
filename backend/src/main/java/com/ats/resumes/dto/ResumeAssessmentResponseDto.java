@@ -14,7 +14,8 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 public class ResumeAssessmentResponseDto {
-    private Long id;
+    /** Random address of this report. */
+    private String token;
     private String fileName;
     private String targetRole;
     private int overallScore;

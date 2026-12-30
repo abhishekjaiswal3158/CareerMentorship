@@ -1,0 +1,7 @@
+User-agent: *
+Disallow: /assessments/
+Disallow: /dashboard
+Disallow: /admin
+Disallow: /checkout
+Disallow: /orders
+Disallow: /payment

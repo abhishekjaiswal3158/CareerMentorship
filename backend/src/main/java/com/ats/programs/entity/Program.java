@@ -43,6 +43,30 @@ public class Program {
     @Column(name = "faqs", columnDefinition = "TEXT")
     private String faqs;
 
+    @Column(name = "audience", columnDefinition = "TEXT")
+    private String audience;
+
+    @Column(name = "eligibility", columnDefinition = "TEXT")
+    private String eligibility;
+
+    @Column(name = "program_format", columnDefinition = "TEXT")
+    private String programFormat;
+
+    @Column(name = "sessions_info", columnDefinition = "TEXT")
+    private String sessionsInfo;
+
+    @Column(name = "outcomes", columnDefinition = "TEXT")
+    private String outcomes;
+
+    @Column(name = "weekly_plan", columnDefinition = "TEXT")
+    private String weeklyPlan;
+
+    @Column(name = "refund_terms", columnDefinition = "TEXT")
+    private String refundTerms;
+
+    @Column(name = "study_resources", columnDefinition = "TEXT")
+    private String studyResources;
+
     @Builder.Default
     @Column(name = "direct_enrollment_enabled")
     private boolean directEnrollmentEnabled = false;

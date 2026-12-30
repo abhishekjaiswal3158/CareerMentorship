@@ -1,7 +1,8 @@
 package com.ats.resumes.service;
 
 import com.ats.auth.entity.UserAccount;
-import com.ats.common.exception.ResourceNotFoundException;
+import com.ats.auth.service.CurrentUserService;
+import com.ats.common.exception.ApiException;
 import com.ats.programs.dto.ProgramSummaryDto;
 import com.ats.programs.entity.Program;
 import com.ats.programs.repository.ProgramRepository;
@@ -130,9 +131,8 @@ public class ResumeAssessmentService {
     }
 
     @Transactional(readOnly = true)
-    public ResumeAssessmentResponseDto getAssessmentById(Long id) {
-        ResumeAssessment assessment = assessmentRepository.findById(id)
-            .orElseThrow(() -> new ResourceNotFoundException("Resume assessment not found with ID: " + id));
+    public ResumeAssessmentResponseDto getAssessment(String token, UserAccount viewer) {
+        ResumeAssessment assessment = findForViewer(token, viewer);
 
         ResumeFeedbackDto feedback;
         try {
@@ -152,6 +152,36 @@ public class ResumeAssessmentService {
         }
 
         return toDto(assessment, feedback, categoryScores, assessment.getRecommendedProgram());
+    }
+
+    /** Deletes the report together with the resume it came from. */
+    @Transactional
+    public void deleteAssessment(String token, UserAccount viewer) {
+        delete(findForViewer(token, viewer));
+    }
+
+    public void delete(ResumeAssessment assessment) {
+        ResumeFile file = assessment.getResumeFile();
+        assessmentRepository.delete(assessment);
+        assessmentRepository.flush();
+        if (file != null) {
+            fileRepository.delete(file);
+        }
+    }
+
+    /**
+     * A report saved to an account opens only for its owner or an admin. A report made without an
+     * account opens for whoever has its private link. Both failures look the same from outside.
+     */
+    private ResumeAssessment findForViewer(String token, UserAccount viewer) {
+        ResumeAssessment assessment = assessmentRepository.findByPublicToken(token)
+            .orElseThrow(() -> ApiException.notFound("This resume report was not found."));
+        UserAccount owner = assessment.getUser();
+        if (owner != null && !CurrentUserService.isAdmin(viewer)
+                && (viewer == null || !owner.getId().equals(viewer.getId()))) {
+            throw ApiException.notFound("This resume report was not found.");
+        }
+        return assessment;
     }
 
     private ResumeScoringService.ScoringResult buildHeuristicFallbackResult(
@@ -217,7 +247,7 @@ public class ResumeAssessmentService {
         }
 
         return ResumeAssessmentResponseDto.builder()
-            .id(assessment.getId())
+            .token(assessment.getPublicToken())
             .fileName(assessment.getResumeFile() != null ? assessment.getResumeFile().getFileName() : "resume.pdf")
             .targetRole(assessment.getTargetRole())
             .overallScore(assessment.getOverallScore())

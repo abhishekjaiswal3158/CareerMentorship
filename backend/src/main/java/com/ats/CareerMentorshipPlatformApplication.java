@@ -11,12 +11,13 @@ import java.util.Arrays;
 import java.util.TimeZone;
 
 @EnableAsync
+@org.springframework.scheduling.annotation.EnableScheduling
 @SpringBootApplication
 public class CareerMentorshipPlatformApplication {
 
     public static void main(String[] args) {
-        // Avoid sending legacy host timezone aliases unsupported by PostgreSQL 18.
-        TimeZone.setDefault(TimeZone.getTimeZone("UTC"));
+        // Set by name, because PostgreSQL 18 rejects old host aliases. Follow-ups and sessions use this local time.
+        TimeZone.setDefault(TimeZone.getTimeZone(System.getenv().getOrDefault("APP_TIME_ZONE", "Asia/Kolkata")));
         ConfigurableApplicationContext context =
                 SpringApplication.run(CareerMentorshipPlatformApplication.class, args);
         String[] beans = context.getBeanNamesForType(VectorStore.class);

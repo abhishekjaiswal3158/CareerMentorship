@@ -470,3 +470,13 @@
     }
   }
 }
+
+.report-private {
+  margin-top: 0.75rem;
+}
+
+@media print {
+  .report-private {
+    display: none;
+  }
+}

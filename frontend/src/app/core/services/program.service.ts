@@ -51,6 +51,14 @@ export class ProgramService {
     );
   }
 
+  getAdminProgram(id: number): Observable<Program> {
+    return this.http.get<any>(`${this.adminApiUrl}/${id}`).pipe(map(res => res.data));
+  }
+
+  updateProgram(id: number, payload: Partial<Program>): Observable<Program> {
+    return this.http.put<any>(`${this.adminApiUrl}/${id}`, payload).pipe(map(res => res.data));
+  }
+
   togglePublishStatus(id: number): Observable<void> {
     return this.http.patch<any>(`${this.adminApiUrl}/${id}/publish`, {}).pipe(
       map(() => void 0)

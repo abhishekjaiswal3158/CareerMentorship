@@ -39,7 +39,7 @@
         <line x1="12" y1="8" x2="12" y2="12"></line>
         <line x1="12" y1="16" x2="12.01" y2="16"></line>
       </svg>
-      <h2>Report not found</h2>
+      <h1>Report not found</h1>
       <p>{{ errorMessage }}</p>
       <a routerLink="/" class="btn btn-primary">Go to homepage</a>
     </div>
@@ -185,8 +185,8 @@
             <a [routerLink]="['/programs', assessment.recommendedProgram.id]" class="btn btn-accent btn-lg">
               See program details
             </a>
-            <a routerLink="/" fragment="how-it-works" class="btn btn-ghost btn-lg">
-              How mentorship works
+            <a routerLink="/counselling" [queryParams]="{ program: assessment.recommendedProgram.id, source: 'RESUME_REPORT' }" class="btn btn-ghost btn-lg">
+              Request counselling
             </a>
           </div>
         </div>
@@ -195,6 +195,11 @@
       <!-- Disclaimer Note -->
       <footer class="disclaimer-box">
         <p>{{ assessment.feedback.rubricDisclaimer }}</p>
+        <p class="report-private">
+          Keep this page's address private, because a report made without an account opens for anyone who has it.
+          <button type="button" class="text-link" (click)="deleteReport()">Delete this report</button>
+        </p>
+        <p class="notice bad" role="alert" *ngIf="deleteFailed">We could not delete the report. Please try again.</p>
       </footer>
     </div>
   </div>

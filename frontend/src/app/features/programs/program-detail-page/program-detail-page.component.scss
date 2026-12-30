@@ -259,3 +259,46 @@
   }
 }
 
+
+.facts {
+  border-top: 1px solid var(--color-border);
+
+  div {
+    display: grid;
+    grid-template-columns: minmax(0, 9rem) minmax(0, 1fr);
+    gap: 0.25rem 1rem;
+    padding: 0.85rem 0;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  dt {
+    font-weight: 600;
+  }
+
+  dd {
+    color: var(--color-text-light);
+  }
+
+  @media (max-width: 560px) {
+    div {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+}
+
+.plain-list {
+  padding-left: 1.25rem;
+  color: var(--color-text-light);
+
+  li {
+    padding: 0.3rem 0;
+  }
+}
+
+ul.plain-list {
+  list-style: disc;
+}
+
+ol.plain-list {
+  list-style: decimal;
+}
