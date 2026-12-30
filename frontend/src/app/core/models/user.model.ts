@@ -11,6 +11,7 @@ export interface UserProfile {
 export interface AuthRuntimeConfig {
   authEnabled: boolean;
   entraConfigured: boolean;
+  localEnabled?: boolean;
   authority: string;
   clientId: string;
   apiScope: string;

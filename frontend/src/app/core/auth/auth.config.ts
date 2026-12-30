@@ -51,10 +51,6 @@ export function getResolvedMsalSettings(): ResolvedMsalSettings {
 }
 
 export async function loadRuntimeMsalSettings(): Promise<ResolvedMsalSettings> {
-  if (runtimeSettings.configured) {
-    return runtimeSettings;
-  }
-
   try {
     const base = environment.apiUrl ? environment.apiUrl.replace(/\/$/, '') : '';
     const controller = new AbortController();
@@ -67,6 +63,9 @@ export async function loadRuntimeMsalSettings(): Promise<ResolvedMsalSettings> {
       const data: AuthRuntimeConfig | undefined = payload?.data ?? payload;
       if (data?.entraConfigured && data.clientId && data.authority) {
         runtimeSettings = buildSettings(data.clientId, data.authority, data.apiScope);
+      } else if (data?.localEnabled && !data.entraConfigured) {
+        // The server would refuse Microsoft sign-ins, so use its email and password login
+        runtimeSettings = buildSettings();
       }
     }
   } catch {
