@@ -15,12 +15,15 @@ import { FooterComponent } from '../../shared/components/footer/footer.component
           <ul>
             <li>Your resume file name, its text and the report we make from it</li>
             <li>Contact details and goals that you send in a form or in the chat</li>
+            <li>Your name, email and account ID from Google or another sign-in service, if you log in with one. We never see that password</li>
             <li>Account details, orders and your progress if you join a program</li>
           </ul>
           <h2>Why we use it</h2>
           <p>To score your resume, reply to your request, run your program and keep payment records. We send tips and offers only if you tick that box yourself.</p>
           <h2>AI services</h2>
           <p>Your resume text, and what you type in the chat, is sent to an outside AI provider, currently Mistral AI, to prepare your report or answer. The score is guidance, not a hiring decision. Please remove ID numbers and other private details from your resume before you upload it.</p>
+          <h2>Google login</h2>
+          <p>While you are not logged in, our pages load Google's login box. Google can then see that your browser opened our website. Google handles this under its own privacy policy.</p>
           <h2>Who can see a report</h2>
           <p>If you were logged in, only you and our team can open it. If you were not, anyone who has the private link can open it, so share it with care. You can delete a report from its own page at any time.</p>
           <h2>How long we keep it</h2>

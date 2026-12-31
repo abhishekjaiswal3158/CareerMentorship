@@ -131,17 +131,21 @@ AI_LOG_PROMPTS=false
 | `AI_RETRY_DELAY_MS` | `800` | Base retry backoff delay (ms) |
 | `AI_LOG_PROMPTS` | `false` | Log full LLM input prompts and outputs (`true` for local debugging only) |
 
-#### MSAL / Microsoft Entra External ID (CIAM) Variables
-Supports public Email/OTP & Google social sign-in on Angular (`@azure/msal-angular` + `@azure/msal-browser`) and JWT RBAC on Spring Boot (`oauth2-resource-server`):
+#### Login Variables
+People log in with Google's own account window. The browser gets a signed ID token from Google, Spring Security checks it on the server, and the server gives our own session token. We never handle passwords. Roles always come from our `users` table.
 
 | Variable | Default | Description |
 |---|---|---|
-| `AUTH_ENABLED` | `true` | Enforce Spring Security JWT protection on `/api/v1/auth/**` & `/api/v1/admin/**` |
-| `ENTRA_CIAM_SUBDOMAIN` | *(empty)* | Entra External ID tenant subdomain (`https://<subdomain>.ciamlogin.com`) |
-| `ENTRA_TENANT_ID` | *(empty)* | Entra External ID `Directory (tenant) ID` |
-| `ENTRA_CLIENT_ID` | *(empty)* | SPA `Application (client) ID` (Angular reads this via `/api/v1/auth/config`) |
-| `ENTRA_API_SCOPE` | `access_as_user` | Exposed API scope name (resolves to `api://<clientId>/<scope>`) |
-| `AUTH_ADMIN_EMAILS` | *(empty)* | Comma-separated email allowlist granted `ROLE_ADMIN` alongside Entra `Admin` App Role |
+| `AUTH_ENABLED` | `true` | Protects private and admin endpoints |
+| `AUTH_JWT_SECRET` | *(empty)* | Signs our sessions, at least 32 characters. Required when any login is on |
+| `FRONTEND_URL` | `http://localhost:4200` | Where people return after logging in |
+| `GOOGLE_CLIENT_ID` | *(empty)* | From Google Cloud, client type "Web application". Add the website under "Authorized JavaScript origins", for example `http://localhost:4200` and `http://localhost`. No secret is needed |
+| `KEYCLOAK_ISSUER_URI` / `KEYCLOAK_CLIENT_ID` / `KEYCLOAK_CLIENT_SECRET` | *(empty)* | Optional, for example `https://host/realms/name` |
+| `AUTH_ADMIN_EMAILS` | *(empty)* | Emails, separated by commas, that become admin after a confirmed login |
+
+There is no login page: Google's box shows at the top right for visitors, and the Login button opens a popup. Both work as soon as there is a client ID. Keycloak and other OpenID Connect services work the same way, through a redirect. Their allowed return address is `<backend address>/api/v1/auth/oauth2/callback/<service id>`, for example `http://localhost:8080/api/v1/auth/oauth2/callback/keycloak`.
+
+To add another service, such as Auth0 or Okta, add a block under `app.auth.providers` in `application.yml`. No code is needed. Behind a proxy, set `SERVER_FORWARD_HEADERS_STRATEGY=framework` so the return address uses your public domain.
 
 ### 3. Run Backend (Spring Boot)
 ```bash
@@ -178,11 +182,14 @@ cd frontend && npm run build
 | `GET` | `/api/v1/programs` | List published programs (optional `?category=FIRST_IT_JOB\|JOB_SWITCH\|CAREER_GROWTH`) |
 | `GET` | `/api/v1/programs/{id}` | Get full details, deliverables, and FAQs for a published program |
 
-### Authentication & Personal History (MSAL / Entra External ID)
+### Login & Personal History
 | Method | Endpoint | Access | Description |
 |---|---|---|---|
-| `GET` | `/api/v1/auth/config` | Public | Returns non-sensitive MSAL SPA config (`authority`, `clientId`, `apiScope`) |
-| `GET` | `/api/v1/auth/me` | Authenticated | Syncs Entra user into `users` table and returns profile + role |
+| `GET` | `/api/v1/auth/config` | Public | Which ways to log in are available |
+| `GET` | `/api/v1/auth/oauth2/start/{service}` | Public | Starts the login with a redirect service such as Keycloak |
+| `POST` | `/api/v1/auth/google` | Public | Checks Google's signed answer and returns a session token |
+| `POST` | `/api/v1/auth/session` | Public | Swaps the one-time code of a redirect service for a session token |
+| `GET` | `/api/v1/auth/me` | Authenticated | Returns profile and role |
 | `GET` | `/api/v1/auth/my-assessments` | Authenticated | Lists signed-in user's saved resume assessment history |
 
 ### Resume Assessment & AI Status

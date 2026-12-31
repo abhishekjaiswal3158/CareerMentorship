@@ -53,19 +53,23 @@ spring:
 app:
   auth:
     enabled: ${AUTH_ENABLED:true}
-    tenant-id: ${ENTRA_TENANT_ID:}
-    subdomain: ${ENTRA_CIAM_SUBDOMAIN:}
-    client-id: ${ENTRA_CLIENT_ID:}
-    api-scope: ${ENTRA_API_SCOPE:access_as_user}
-    issuer-uri: ${ENTRA_ISSUER_URI:}
-    jwk-set-uri: ${ENTRA_JWK_SET_URI:}
+    # Signs our own sessions. At least 32 characters
+    jwt-secret: ${AUTH_JWT_SECRET:}
+    session-hours: ${AUTH_SESSION_HOURS:12}
+    frontend-url: ${FRONTEND_URL:http://localhost:4200}
     admin-emails: ${AUTH_ADMIN_EMAILS:}
-    admin-role-name: ${AUTH_ADMIN_ROLE:Admin}
-    local-enabled: ${LOCAL_AUTH_ENABLED:false}
-    local-jwt-secret: ${LOCAL_JWT_SECRET:}
-    local-session-hours: ${LOCAL_SESSION_HOURS:12}
-    local-admin-email: ${LOCAL_ADMIN_EMAIL:}
-    local-admin-password: ${LOCAL_ADMIN_PASSWORD:}
+    # Google's own sign-in window. The button appears as soon as there is a client ID. No secret is needed.
+    google:
+      client-id: ${GOOGLE_CLIENT_ID:}
+    # Other sign-in services. One appears on the login page as soon as it has a client ID.
+    # Any OpenID Connect service can be added here in the same way, without new code.
+    providers:
+      keycloak:
+        name: ${KEYCLOAK_NAME:Keycloak}
+        # Example: https://login.example.com/realms/techcounsel
+        issuer-uri: ${KEYCLOAK_ISSUER_URI:}
+        client-id: ${KEYCLOAK_CLIENT_ID:}
+        client-secret: ${KEYCLOAK_CLIENT_SECRET:}
   payments:
     # NONE: enrolling online is closed. TEST: pretend payments, never for the real site.
     provider: ${PAYMENT_PROVIDER:NONE}

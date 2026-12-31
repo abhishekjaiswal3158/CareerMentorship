@@ -16,7 +16,7 @@ public class CurrentUserService {
     private final AuthService authService;
 
     public Optional<UserAccount> find(Authentication authentication) {
-        return authService.syncAuthenticatedUser(authentication);
+        return authService.findSignedInUser(authentication);
     }
 
     public UserAccount require(Authentication authentication) {

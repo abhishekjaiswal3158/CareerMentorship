@@ -71,14 +71,6 @@
     </button>
   </div>
 
-  <!-- Auth Config / Status Banner -->
-  <div class="navbar__auth-notice" *ngIf="authNotice$ | async as notice">
-    <div class="container navbar__auth-notice-inner">
-      <span>{{ notice }}</span>
-      <button type="button" class="navbar__notice-close" (click)="dismissNotice()" aria-label="Dismiss notice">✕</button>
-    </div>
-  </div>
-
   <!-- Mobile Menu -->
   <div class="navbar__mobile-menu" [class.open]="isMobileMenuOpen">
     <ul class="navbar__mobile-links">

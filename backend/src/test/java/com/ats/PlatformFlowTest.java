@@ -1,5 +1,6 @@
 package com.ats;
 
+import com.ats.auth.TestGoogle;
 import com.ats.auth.repository.UserAccountRepository;
 import com.ats.enrollment.PremiumService;
 import com.ats.enrollment.PremiumServiceRepository;
@@ -21,6 +22,8 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -44,11 +47,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 @TestPropertySource(properties = {
     "spring.datasource.url=jdbc:h2:mem:platform_test;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH",
     "app.auth.enabled=true",
-    "app.auth.admin-emails=boss@example.com",
-    "app.auth.local-enabled=true",
-    "app.auth.local-jwt-secret=test-secret-that-is-at-least-32-characters",
-    "app.auth.local-admin-email=admin@example.com",
-    "app.auth.local-admin-password=admin-password-1",
+    "app.auth.admin-emails=admin@example.com",
+    "app.auth.google.client-id=" + TestGoogle.CLIENT_ID,
+    "app.auth.jwt-secret=test-secret-that-is-at-least-32-characters",
     "app.payments.provider=TEST",
     "app.payments.webhook-secret=" + PlatformFlowTest.SECRET,
     "app.rate-limit.enabled=false"
@@ -77,6 +78,11 @@ class PlatformFlowTest {
     private record Reply(int status, JsonNode data, String raw) {
     }
 
+    @DynamicPropertySource
+    static void google(DynamicPropertyRegistry registry) {
+        registry.add("app.auth.google.jwks-uri", TestGoogle::jwksUri);
+    }
+
     @BeforeEach
     void setUp() throws Exception {
         program = programs.save(Program.builder().title("Test Program").category("JOB_SWITCH").description("d")
@@ -86,13 +92,13 @@ class PlatformFlowTest {
             premium.save(PremiumService.builder().code("LIVE").title("Live practice").description("d")
                 .content("secret paid content").price(new BigDecimal("999.00")).currency("INR").published(true).build());
         }
-        student = register("student-" + UUID.randomUUID() + "@example.com");
-        admin = login("admin@example.com", "admin-password-1");
+        student = signIn("student-" + UUID.randomUUID() + "@example.com");
+        admin = signIn("admin@example.com");
     }
 
     @Test
-    void registeringNeverGivesAdminRightsEvenWithAnAdminEmail() throws Exception {
-        String token = register("boss@example.com");
+    void adminPagesOpenOnlyForAnAdmin() throws Exception {
+        String token = student;
         assertEquals(403, call(get("/api/v1/admin/leads"), token, null).status());
         assertFalse(call(get("/api/v1/auth/me"), token, null).data().get("admin").asBoolean());
         assertEquals(200, call(get("/api/v1/admin/leads"), admin, null).status());
@@ -108,21 +114,6 @@ class PlatformFlowTest {
             assertEquals(401, call(get("/api/v1/admin/" + path), null, null).status(), path);
         }
         assertEquals(403, call(post("/api/v1/admin/enrollments"), student, Map.of()).status());
-    }
-
-    @Test
-    void wrongPasswordAndDuplicateEmailAreRefused() throws Exception {
-        String email = "dup-" + UUID.randomUUID() + "@example.com";
-        register(email);
-        Map<String, String> again = Map.of("name", "A", "email", email.toUpperCase(), "password", "long-password-1");
-        assertEquals(409, call(post("/api/v1/auth/register"), null, again).status());
-        for (int i = 0; i < 8; i++) {
-            assertEquals(401, call(post("/api/v1/auth/login"), null, Map.of("email", email, "password", "nope")).status());
-        }
-        assertEquals(429, call(post("/api/v1/auth/login"), null,
-            Map.of("email", email, "password", "long-password-1")).status());
-        assertEquals(400, call(post("/api/v1/auth/register"), null,
-            Map.of("name", "A", "email", "short@example.com", "password", "short")).status());
     }
 
     @Test
@@ -182,7 +173,7 @@ class PlatformFlowTest {
     @Test
     void ordersAndEnrollmentsArePrivateToTheirOwner() throws Exception {
         String ref = order(student).data().get("ref").asText();
-        String other = register("other-" + UUID.randomUUID() + "@example.com");
+        String other = signIn("other-" + UUID.randomUUID() + "@example.com");
         assertEquals(404, call(get("/api/v1/orders/" + ref + "/status"), other, null).status());
         assertEquals(404, finish(ref, "PAID", other).status());
         finish(ref, "PAID", student);
@@ -225,7 +216,7 @@ class PlatformFlowTest {
     void onlyTheAssignedMentorSeesAndUpdatesTheStudent() throws Exception {
         long id = enroll(student);
         String email = "mentor-" + UUID.randomUUID() + "@example.com";
-        String mentor = register(email);
+        String mentor = signIn(email);
         assertEquals(0, call(get("/api/v1/mentor/enrollments"), mentor, null).data().size());
         assertEquals(200, call(put("/api/v1/admin/enrollments/" + id + "/mentor"), admin, Map.of("email", email)).status());
         assertEquals(1, call(get("/api/v1/mentor/enrollments"), mentor, null).data().size());
@@ -296,7 +287,7 @@ class PlatformFlowTest {
         ResumeAssessment owned = assessments.save(ResumeAssessment.builder().resumeFile(resume()).targetRole("Java Developer").overallScore(70).structureScore(10).skillsScore(10).experienceScore(10).projectsScore(10).alignmentScore(10).completenessScore(5).feedbackJson("{}")
             .user(users.findById(studentId).orElseThrow()).build());
         String base = "/api/v1/resume-assessments/";
-        String other = register("reader-" + UUID.randomUUID() + "@example.com");
+        String other = signIn("reader-" + UUID.randomUUID() + "@example.com");
 
         assertEquals(200, call(get(base + anonymous.getPublicToken()), null, null).status());
         assertTrue(call(get(base + anonymous.getId()), null, null).status() >= 400);
@@ -360,14 +351,9 @@ class PlatformFlowTest {
         return new Reply(response.getStatus(), raw.startsWith("{") ? json.readTree(raw).get("data") : null, raw);
     }
 
-    private String register(String email) throws Exception {
-        Reply reply = call(post("/api/v1/auth/register"), null,
-            Map.of("name", "Test Person", "email", email, "password", "long-password-1"));
-        return reply.status() == 409 ? login(email, "long-password-1") : reply.data().get("token").asText();
-    }
-
-    private String login(String email, String password) throws Exception {
-        return call(post("/api/v1/auth/login"), null, Map.of("email", email, "password", password)).data().get("token").asText();
+    private String signIn(String email) throws Exception {
+        return call(post("/api/v1/auth/google"), null, TestGoogle.login("google-" + email, email, "Test Person"))
+            .data().get("token").asText();
     }
 
     private Reply order(String token) throws Exception {

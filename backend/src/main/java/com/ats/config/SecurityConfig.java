@@ -2,7 +2,9 @@ package com.ats.config;
 
 import com.ats.auth.AuthProperties;
 import com.ats.auth.service.AuthService;
-import com.ats.auth.service.LocalAuthService;
+import com.ats.auth.entity.UserAccount;
+import com.ats.auth.service.CurrentUserService;
+import com.ats.auth.service.SessionTokenService;
 import com.ats.programs.dto.ApiResponse;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletResponse;
@@ -19,21 +21,19 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.springframework.security.oauth2.core.*;
 import org.springframework.security.oauth2.jwt.*;
+import org.springframework.security.oauth2.server.resource.InvalidBearerTokenException;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
-import com.nimbusds.jwt.JWTParser;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 
 import javax.crypto.spec.SecretKeySpec;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.text.ParseException;
 import java.util.*;
 
 @Configuration
@@ -78,7 +78,7 @@ public class SecurityConfig {
                     .requestMatchers(HttpMethod.GET, "/api/v1/mentors", "/api/v1/premium-services").permitAll()
                     // Called by the payment provider. The signature is checked in PaymentService
                     .requestMatchers(HttpMethod.POST, "/api/v1/payments/webhook").permitAll()
-                    .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login").permitAll()
+                    .requestMatchers(HttpMethod.POST, "/api/v1/auth/google", "/api/v1/auth/session").permitAll()
                     .requestMatchers("/api/v1/whatsapp/**").permitAll()
                     .requestMatchers(HttpMethod.GET, "/api/v1/auth/config").permitAll()
                     .requestMatchers("/h2-console/**").permitAll()
@@ -97,13 +97,16 @@ public class SecurityConfig {
         return http.build();
     }
 
+    /** Rights come from our own users table, whichever way the person signed in. */
     @Bean
     public JwtAuthenticationConverter jwtAuthenticationConverter() {
         JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
         converter.setJwtGrantedAuthoritiesConverter(jwt -> {
+            UserAccount user = authService.findByToken(jwt)
+                .orElseThrow(() -> new InvalidBearerTokenException("This session is no longer valid"));
             List<GrantedAuthority> authorities = new ArrayList<>();
             authorities.add(new SimpleGrantedAuthority("ROLE_USER"));
-            if (authService.isAdminJwt(jwt)) {
+            if (CurrentUserService.isAdmin(user)) {
                 authorities.add(new SimpleGrantedAuthority("ROLE_ADMIN"));
             }
             return authorities;
@@ -114,106 +117,16 @@ public class SecurityConfig {
     @Bean
     @ConditionalOnMissingBean(JwtDecoder.class)
     public JwtDecoder jwtDecoder() {
-        JwtDecoder entra = entraDecoder();
-        if (!authProperties.isLocalEnabled()) {
-            return entra;
-        }
-        SecretKeySpec key = new SecretKeySpec(
-            authProperties.getLocalJwtSecret().getBytes(StandardCharsets.UTF_8), "HmacSHA256");
-        NimbusJwtDecoder local = NimbusJwtDecoder.withSecretKey(key).macAlgorithm(MacAlgorithm.HS256).build();
-        local.setJwtValidator(JwtValidators.createDefaultWithIssuer(LocalAuthService.ISSUER));
-        return token -> {
-            // Each decoder accepts only its own algorithm, so one kind of token can never pass as the other
-            String algorithm;
-            try {
-                algorithm = JWTParser.parse(token).getHeader().getAlgorithm().getName();
-            } catch (ParseException ex) {
-                throw new BadJwtException("Malformed token");
-            }
-            return "HS256".equals(algorithm) ? local.decode(token) : entra.decode(token);
-        };
-    }
-
-    private JwtDecoder entraDecoder() {
-        if (!authProperties.isEntraConfigured()) {
+        if (authProperties.getJwtSecret().length() < 32) {
             return token -> {
-                throw new BadJwtException(
-                    "Microsoft Entra External ID is not configured on backend. Set ENTRA_TENANT_ID, ENTRA_CIAM_SUBDOMAIN, and ENTRA_CLIENT_ID.");
+                throw new BadJwtException("Sign-in is not set up on this server");
             };
         }
-
-        NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSetUri(authProperties.resolveJwkSetUri()).build();
-        decoder.setJwtValidator(buildTokenValidator());
+        SecretKeySpec key = new SecretKeySpec(
+            authProperties.getJwtSecret().getBytes(StandardCharsets.UTF_8), "HmacSHA256");
+        NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(key).macAlgorithm(MacAlgorithm.HS256).build();
+        decoder.setJwtValidator(JwtValidators.createDefaultWithIssuer(SessionTokenService.ISSUER));
         return decoder;
-    }
-
-    public OAuth2TokenValidator<Jwt> buildTokenValidator() {
-        Set<String> acceptedIssuers = new LinkedHashSet<>();
-        String primaryIssuer = authProperties.resolveIssuerUri();
-        if (!primaryIssuer.isBlank()) {
-            acceptedIssuers.add(primaryIssuer);
-        }
-        // Entra External ID CIAM v2.0 tokens may set iss with either <subdomain>.ciamlogin.com or <tenantId>.ciamlogin.com
-        String tenantId = authProperties.getTenantId() != null ? authProperties.getTenantId().trim() : "";
-        String subdomain = authProperties.getSubdomain() != null ? authProperties.getSubdomain().trim() : "";
-        if (!subdomain.isBlank() && !tenantId.isBlank()) {
-            acceptedIssuers.add("https://" + tenantId + ".ciamlogin.com/" + tenantId + "/v2.0");
-            acceptedIssuers.add("https://" + subdomain + ".ciamlogin.com/" + tenantId + "/v2.0");
-        }
-
-        OAuth2TokenValidator<Jwt> issuerValidator = jwt -> {
-            String iss = jwt.getIssuer() != null ? jwt.getIssuer().toString() : "";
-            if (acceptedIssuers.contains(iss) || isAllowedMultiTenantEntraIssuer(tenantId, subdomain, iss, jwt)) {
-                return OAuth2TokenValidatorResult.success();
-            }
-            return OAuth2TokenValidatorResult.failure(new OAuth2Error(
-                OAuth2ErrorCodes.INVALID_TOKEN,
-                "Untrusted token issuer: " + iss,
-                null
-            ));
-        };
-
-        String clientId = authProperties.getClientId() != null ? authProperties.getClientId().trim() : "";
-        Set<String> acceptedAudiences = Set.of(clientId, "api://" + clientId);
-
-        OAuth2TokenValidator<Jwt> audienceValidator = jwt -> {
-            List<String> audiences = jwt.getAudience();
-            if (audiences != null && audiences.stream().anyMatch(acceptedAudiences::contains)) {
-                return OAuth2TokenValidatorResult.success();
-            }
-            return OAuth2TokenValidatorResult.failure(new OAuth2Error(
-                OAuth2ErrorCodes.INVALID_TOKEN,
-                "Token audience does not match configured Entra client ID.",
-                null
-            ));
-        };
-
-        return new DelegatingOAuth2TokenValidator<>(
-            JwtValidators.createDefault(),
-            issuerValidator,
-            audienceValidator
-        );
-    }
-
-    private boolean isAllowedMultiTenantEntraIssuer(String tenantId, String subdomain, String iss, Jwt jwt) {
-        if (!subdomain.isBlank() || tenantId.isBlank()) {
-            return false;
-        }
-        String tid = jwt.getClaimAsString("tid");
-        if (tid == null || tid.isBlank()) {
-            return false;
-        }
-        String expectedTenantIss = "https://login.microsoftonline.com/" + tid.trim() + "/v2.0";
-        if (!expectedTenantIss.equals(iss)) {
-            return false;
-        }
-        String consumerTenantId = "9188040d-6c67-4c5b-b112-36a304b66dad";
-        return switch (tenantId.toLowerCase(Locale.ROOT)) {
-            case "common" -> true;
-            case "consumers" -> consumerTenantId.equals(tid.trim());
-            case "organizations" -> !consumerTenantId.equals(tid.trim());
-            default -> false;
-        };
     }
 
     @Bean

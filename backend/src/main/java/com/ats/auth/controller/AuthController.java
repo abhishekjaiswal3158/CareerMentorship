@@ -3,10 +3,11 @@ package com.ats.auth.controller;
 import com.ats.auth.dto.AssessmentHistoryDto;
 import com.ats.auth.dto.AuthConfigDto;
 import com.ats.auth.dto.UserProfileDto;
-import com.ats.auth.dto.LocalLoginRequest;
-import com.ats.auth.dto.LocalRegisterRequest;
+import com.ats.auth.dto.GoogleSignInRequest;
+import com.ats.auth.dto.SessionRequest;
 import com.ats.auth.service.AuthService;
-import com.ats.auth.service.LocalAuthService;
+import com.ats.auth.service.GoogleSignInService;
+import com.ats.auth.service.ProviderSignInService;
 import jakarta.validation.Valid;
 import com.ats.programs.dto.ApiResponse;
 import lombok.RequiredArgsConstructor;
@@ -29,18 +30,21 @@ import java.util.Map;
 public class AuthController {
 
     private final AuthService authService;
-    private final LocalAuthService localAuthService;
+    private final GoogleSignInService googleSignInService;
+    private final ProviderSignInService providerSignInService;
 
-    @PostMapping("/register")
-    public ResponseEntity<ApiResponse<Map<String, String>>> register(@Valid @RequestBody LocalRegisterRequest request) {
-        String token = localAuthService.register(request.name(), request.email(), request.password());
-        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(Map.of("token", token)));
+    /** Google's own window gave the browser a signed note. Checks it and starts a session. */
+    @PostMapping("/google")
+    public ResponseEntity<ApiResponse<Map<String, String>>> google(@Valid @RequestBody GoogleSignInRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(
+            Map.of("token", googleSignInService.signIn(request.credential(), request.verifier()))));
     }
 
-    @PostMapping("/login")
-    public ResponseEntity<ApiResponse<Map<String, String>>> login(@Valid @RequestBody LocalLoginRequest request) {
+    /** Last step of signing in with a service such as Keycloak: swaps the one-time code for a session. */
+    @PostMapping("/session")
+    public ResponseEntity<ApiResponse<Map<String, String>>> session(@Valid @RequestBody SessionRequest request) {
         return ResponseEntity.ok(ApiResponse.success(
-            Map.of("token", localAuthService.login(request.email(), request.password()))));
+            Map.of("token", providerSignInService.exchange(request.code(), request.verifier()))));
     }
 
     @GetMapping("/config")
@@ -54,7 +58,7 @@ public class AuthController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                 .body(ApiResponse.error("Authentication required."));
         }
-        return ResponseEntity.ok(ApiResponse.success(authService.getOrSyncProfile(jwt)));
+        return ResponseEntity.ok(ApiResponse.success(authService.getProfile(jwt)));
     }
 
     @GetMapping("/my-assessments")

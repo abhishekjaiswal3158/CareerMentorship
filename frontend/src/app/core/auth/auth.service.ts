@@ -1,57 +1,50 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { MsalBroadcastService, MsalService } from '@azure/msal-angular';
-import {
-  AccountInfo,
-  EventMessage,
-  EventType,
-  InteractionStatus
-} from '@azure/msal-browser';
-import { BehaviorSubject, Observable, firstValueFrom, of } from 'rxjs';
-import { catchError, filter, map } from 'rxjs/operators';
-import { environment } from '../../../environments/environment';
 import { Router } from '@angular/router';
-import { AssessmentHistoryItem, UserProfile } from '../models/user.model';
+import { BehaviorSubject, Observable, firstValueFrom, of } from 'rxjs';
+import { catchError, map } from 'rxjs/operators';
+import { environment } from '../../../environments/environment';
+import { AssessmentHistoryItem, AuthConfig, SignedInAccount, UserProfile } from '../models/user.model';
 import { safeReturnUrl } from '../services/platform.service';
-import { getResolvedMsalSettings } from './auth.config';
+import { GoogleAnswer, base64Url } from './google-sign-in.service';
 
-/** What the site needs to know about whoever is signed in, with Microsoft or with email and password. */
-export type SignedInAccount = Pick<AccountInfo, 'username' | 'name' | 'localAccountId'>;
+const TOKEN_KEY = 'techcounsel.session';
+const VERIFIER_KEY = 'techcounsel.verifier';
+const RETURN_KEY = 'techcounsel.returnUrl';
 
-const LOCAL_TOKEN_KEY = 'techcounsel.session';
+/** Someone needs to log in. Afterwards returnUrl opens. */
+export interface LoginRequest {
+  returnUrl: string;
+  /** One-time code from a redirect service such as Keycloak */
+  code?: string;
+  error?: string;
+}
 
+/** The server confirms who someone is, with Google or another service. Here we only keep its session. */
 @Injectable({
   providedIn: 'root'
 })
 export class AuthService {
   private readonly apiBase = `${environment.apiUrl}/api/v1/auth`;
-  private initialized = false;
 
   private readonly accountSubject = new BehaviorSubject<SignedInAccount | null>(null);
   private readonly profileSubject = new BehaviorSubject<UserProfile | null>(null);
-  private readonly authNoticeSubject = new BehaviorSubject<string | null>(null);
 
+  private readonly loginSubject = new BehaviorSubject<LoginRequest | null>(null);
+
+  readonly loginRequest$ = this.loginSubject.asObservable();
   readonly account$ = this.accountSubject.asObservable();
   readonly profile$ = this.profileSubject.asObservable();
-  readonly authNotice$ = this.authNoticeSubject.asObservable();
 
-  constructor(
-    private msalService: MsalService,
-    private msalBroadcastService: MsalBroadcastService,
-    private http: HttpClient,
-    private router: Router
-  ) {}
+  constructor(private http: HttpClient, private router: Router) {}
 
-  isConfigured(): boolean {
-    return getResolvedMsalSettings().configured;
+  /** Runs once, before the first page opens. */
+  initialize(): void {
+    this.restoreSession();
   }
 
   isLoggedIn(): boolean {
     return this.accountSubject.value !== null;
-  }
-
-  isAdmin(): boolean {
-    return Boolean(this.profileSubject.value?.admin);
   }
 
   getActiveAccount(): SignedInAccount | null {
@@ -59,129 +52,79 @@ export class AuthService {
   }
 
   getDisplayName(): string {
-    const profile = this.profileSubject.value;
-    if (profile?.displayName) {
-      return profile.displayName;
-    }
     const account = this.accountSubject.value;
-    return account?.name || account?.username || 'Member';
+    return this.profileSubject.value?.displayName || account?.name || account?.username || 'Member';
   }
 
   getInitials(): string {
-    const name = this.getDisplayName().trim();
-    if (!name) return 'U';
-    const parts = name.split(/\s+/);
-    if (parts.length >= 2) {
-      return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-    }
-    return name.slice(0, 2).toUpperCase();
+    const parts = this.getDisplayName().trim().split(/\s+/);
+    const letters = parts.length >= 2 ? parts[0][0] + parts[parts.length - 1][0] : parts[0].slice(0, 2);
+    return letters.toUpperCase() || 'U';
   }
 
-  clearNotice(): void {
-    this.authNoticeSubject.next(null);
+  /** Which ways of signing in the server offers. */
+  getConfig(): Observable<AuthConfig> {
+    return this.http.get<{ data: AuthConfig }>(`${this.apiBase}/config`).pipe(map((res) => res.data));
   }
 
-  async initialize(): Promise<void> {
-    if (this.initialized) {
-      return;
-    }
-    this.initialized = true;
-
-    if (!this.isConfigured()) {
-      this.restoreLocalSession();
-      return;
-    }
-
-    await this.msalService.instance.initialize();
-    const redirectResult = await this.msalService.instance.handleRedirectPromise().catch((err) => {
-      this.authNoticeSubject.next(
-        'Sign-in did not complete: ' + (err?.errorMessage || err?.message || 'Unknown authentication error.')
-      );
-      return null;
-    });
-
-    if (redirectResult?.account) {
-      this.msalService.instance.setActiveAccount(redirectResult.account);
-    }
-
-    this.syncActiveAccount();
-
-    this.msalBroadcastService.msalSubject$
-      .pipe(filter((msg: EventMessage) =>
-        msg.eventType === EventType.LOGIN_SUCCESS
-        || msg.eventType === EventType.LOGOUT_SUCCESS
-        || msg.eventType === EventType.ACCOUNT_ADDED
-        || msg.eventType === EventType.ACCOUNT_REMOVED
-      ))
-      .subscribe(() => this.syncActiveAccount());
-
-    this.msalBroadcastService.inProgress$
-      .pipe(filter((status: InteractionStatus) => status === InteractionStatus.None))
-      .subscribe(() => this.syncActiveAccount());
+  /** Opens the login popup on the current page. */
+  login(returnUrl: string | null = this.router.url, more: Pick<LoginRequest, 'code' | 'error'> = {}): void {
+    this.loginSubject.next({ returnUrl: safeReturnUrl(returnUrl), ...more });
   }
 
-  /** Opens the login page, or Microsoft sign-in where that is set up, then comes back to returnUrl. */
-  login(returnUrl = this.router.url): void {
-    if (!this.isConfigured()) {
-      this.router.navigate(['/login'], { queryParams: { returnUrl: safeReturnUrl(returnUrl) } });
-      return;
+  closeLogin(): void {
+    if (this.loginSubject.value) {
+      this.loginSubject.next(null);
     }
+  }
 
-    this.clearNotice();
-    const settings = getResolvedMsalSettings();
-    const scopes = settings.apiScope
-      ? ['openid', 'profile', 'email', settings.apiScope]
-      : ['openid', 'profile', 'email'];
+  /** Leaves for a service such as Keycloak. It sends the person back to /login with a one-time code. */
+  async startProviderLogin(providerId: string, returnUrl: string): Promise<void> {
+    const verifier = base64Url(crypto.getRandomValues(new Uint8Array(32)));
+    const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+    sessionStorage.setItem(VERIFIER_KEY, verifier);
+    sessionStorage.setItem(RETURN_KEY, returnUrl);
+    window.location.assign(
+      `${this.apiBase}/oauth2/start/${encodeURIComponent(providerId)}?challenge=${base64Url(new Uint8Array(hash))}`
+    );
+  }
 
-    this.msalService.loginRedirect({ scopes, redirectStartPage: window.location.origin + returnUrl });
+  /** The page to open after coming back from a service. It works once. */
+  takeReturnUrl(): string | null {
+    const url = sessionStorage.getItem(RETURN_KEY);
+    sessionStorage.removeItem(RETURN_KEY);
+    return url;
+  }
+
+  async finishProviderLogin(code: string): Promise<void> {
+    const verifier = sessionStorage.getItem(VERIFIER_KEY) ?? '-';
+    sessionStorage.removeItem(VERIFIER_KEY);
+    await this.startSession(this.http.post<any>(`${this.apiBase}/session`, { code, verifier }));
+  }
+
+  /** Google's window has said who the person is. The server checks that before it starts a session. */
+  async loginWithGoogle(answer: GoogleAnswer): Promise<void> {
+    await this.startSession(this.http.post<any>(`${this.apiBase}/google`, answer));
   }
 
   logout(): void {
-    this.profileSubject.next(null);
-    this.accountSubject.next(null);
-
-    if (!this.isConfigured()) {
-      localStorage.removeItem(LOCAL_TOKEN_KEY);
-      this.router.navigateByUrl('/');
-      return;
-    }
-
-    const activeAccount =
-      this.msalService.instance.getActiveAccount() || this.msalService.instance.getAllAccounts()[0];
-    this.msalService.logoutRedirect({
-      account: activeAccount,
-      postLogoutRedirectUri: getResolvedMsalSettings().postLogoutRedirectUri
-    });
+    this.clearSession();
+    this.router.navigateByUrl('/');
   }
 
-  async getAccessToken(interactiveOnRequired = false): Promise<string | null> {
-    if (!this.isConfigured()) {
-      return this.readLocalToken();
+  /** The server no longer accepts this session. */
+  endExpiredSession(): void {
+    if (this.isLoggedIn()) {
+      // A page that is still opening is the one the person wants
+      const page = this.router.getCurrentNavigation()?.extractedUrl.toString() ?? this.router.url;
+      this.clearSession();
+      // The open page may be private, so it must not stay behind the popup
+      this.router.navigateByUrl('/').then(() => this.login(page, { error: 'Your login has ended. Please log in again.' }));
     }
+  }
 
-    const account =
-      this.msalService.instance.getActiveAccount() || this.msalService.instance.getAllAccounts()[0];
-    if (!account) {
-      return null;
-    }
-
-    const settings = getResolvedMsalSettings();
-    const scopes = settings.apiScope ? [settings.apiScope] : ['openid', 'profile'];
-
-    try {
-      const result = await firstValueFrom(
-        this.msalService.acquireTokenSilent({
-          account,
-          scopes
-        })
-      );
-      return result.accessToken || result.idToken || null;
-    } catch {
-      if (interactiveOnRequired) {
-        this.msalService.acquireTokenRedirect({ account, scopes });
-      }
-      return null;
-    }
+  getAccessToken(): string | null {
+    return this.readToken();
   }
 
   fetchProfile(): Observable<UserProfile | null> {
@@ -191,10 +134,9 @@ export class AuthService {
     }
 
     return this.http.get<any>(`${this.apiBase}/me`).pipe(
-      map((res) => (res && res.data ? res.data : res) as UserProfile),
-      map((profile) => {
-        this.profileSubject.next(profile);
-        return profile;
+      map((res) => {
+        this.profileSubject.next(res.data);
+        return res.data as UserProfile;
       }),
       catchError(() => of(null))
     );
@@ -206,44 +148,34 @@ export class AuthService {
     );
   }
 
-  async loginWithPassword(email: string, password: string): Promise<void> {
-    await this.startLocalSession(this.http.post<any>(`${this.apiBase}/login`, { email, password }));
-  }
-
-  async register(name: string, email: string, password: string): Promise<void> {
-    await this.startLocalSession(this.http.post<any>(`${this.apiBase}/register`, { name, email, password }));
-  }
-
-  /** The server no longer accepts this session. */
-  endExpiredSession(): void {
-    if (this.isConfigured() || !this.isLoggedIn()) {
-      return;
-    }
-    localStorage.removeItem(LOCAL_TOKEN_KEY);
-    this.accountSubject.next(null);
-    this.profileSubject.next(null);
-    this.login();
-  }
-
-  private async startLocalSession(request: Observable<any>): Promise<void> {
+  private async startSession(request: Observable<any>): Promise<void> {
     const token = (await firstValueFrom(request)).data.token as string;
-    localStorage.setItem(LOCAL_TOKEN_KEY, token);
-    this.restoreLocalSession();
+    localStorage.setItem(TOKEN_KEY, token);
+    this.showAccount(token);
     await firstValueFrom(this.fetchProfile());
   }
 
-  private restoreLocalSession(): void {
-    const token = this.readLocalToken();
-    if (!token) {
-      return;
+  private restoreSession(): void {
+    const token = this.readToken();
+    if (token) {
+      this.showAccount(token);
+      this.fetchProfile().subscribe();
     }
-    const claims = this.readClaims(token);
-    this.accountSubject.next({ username: claims['email'], name: claims['name'], localAccountId: claims['sub'] });
-    this.fetchProfile().subscribe();
   }
 
-  private readLocalToken(): string | null {
-    const token = localStorage.getItem(LOCAL_TOKEN_KEY);
+  private showAccount(token: string): void {
+    const claims = this.readClaims(token);
+    this.accountSubject.next({ username: claims['email'] ?? '', name: claims['name'] });
+  }
+
+  private clearSession(): void {
+    localStorage.removeItem(TOKEN_KEY);
+    this.accountSubject.next(null);
+    this.profileSubject.next(null);
+  }
+
+  private readToken(): string | null {
+    const token = localStorage.getItem(TOKEN_KEY);
     if (!token) {
       return null;
     }
@@ -254,7 +186,7 @@ export class AuthService {
     } catch {
       // Damaged token: remove it below
     }
-    localStorage.removeItem(LOCAL_TOKEN_KEY);
+    localStorage.removeItem(TOKEN_KEY);
     return null;
   }
 
@@ -262,24 +194,5 @@ export class AuthService {
     const part = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
     const bytes = Uint8Array.from(atob(part), c => c.charCodeAt(0));
     return JSON.parse(new TextDecoder().decode(bytes));
-  }
-
-  private syncActiveAccount(): void {
-    const existing = this.msalService.instance.getActiveAccount();
-    const accounts = this.msalService.instance.getAllAccounts();
-    const active = existing || (accounts.length > 0 ? accounts[0] : null);
-    if (active && !existing) {
-      this.msalService.instance.setActiveAccount(active);
-    }
-
-    const prevSub = this.accountSubject.value?.localAccountId;
-    const nextSub = active?.localAccountId;
-    this.accountSubject.next(active);
-
-    if (active && prevSub !== nextSub) {
-      this.fetchProfile().subscribe();
-    } else if (!active) {
-      this.profileSubject.next(null);
-    }
   }
 }

@@ -31,8 +31,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 public class RateLimitFilter extends OncePerRequestFilter {
 
     private static final Map<String, Integer> LIMITS = Map.of(
-        "/api/v1/auth/login", 30,
-        "/api/v1/auth/register", 15,
+        "/api/v1/auth/google", 30,
+        "/api/v1/auth/session", 30,
         "/api/v1/leads", 15,
         "/api/v1/chat/lead", 15,
         "/api/v1/counselling-requests", 15,

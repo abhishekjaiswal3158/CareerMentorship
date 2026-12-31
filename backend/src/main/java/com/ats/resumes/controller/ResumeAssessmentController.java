@@ -34,7 +34,7 @@ public class ResumeAssessmentController {
             @RequestParam(value = "jobDescription", required = false) String jobDescription,
             Authentication authentication) {
 
-        UserAccount currentUser = authService.syncAuthenticatedUser(authentication).orElse(null);
+        UserAccount currentUser = authService.findSignedInUser(authentication).orElse(null);
         ResumeAssessmentResponseDto result = assessmentService.assessResume(file, targetRole, jobDescription, currentUser);
         return ResponseEntity.ok(ApiResponse.success("Resume assessed successfully", result));
     }
@@ -42,7 +42,7 @@ public class ResumeAssessmentController {
     @GetMapping("/{token:[0-9a-f-]{36}}")
     public ResponseEntity<ApiResponse<ResumeAssessmentResponseDto>> getAssessment(
             @PathVariable String token, Authentication authentication) {
-        UserAccount viewer = authService.syncAuthenticatedUser(authentication).orElse(null);
+        UserAccount viewer = authService.findSignedInUser(authentication).orElse(null);
         return ResponseEntity.ok()
             .cacheControl(CacheControl.noStore())
             .body(ApiResponse.success(assessmentService.getAssessment(token, viewer)));
@@ -50,7 +50,7 @@ public class ResumeAssessmentController {
 
     @DeleteMapping("/{token:[0-9a-f-]{36}}")
     public ResponseEntity<ApiResponse<Void>> deleteAssessment(@PathVariable String token, Authentication authentication) {
-        assessmentService.deleteAssessment(token, authService.syncAuthenticatedUser(authentication).orElse(null));
+        assessmentService.deleteAssessment(token, authService.findSignedInUser(authentication).orElse(null));
         return ResponseEntity.ok(ApiResponse.success("The report and resume were deleted", null));
     }
 }

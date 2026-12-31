@@ -6,7 +6,7 @@ import lombok.*;
 import java.time.LocalDateTime;
 
 /**
- * Persisted platform account synchronized from a verified Microsoft Entra External ID (MSAL) JWT.
+ * A person's account. It is opened with Google or another sign-in service, see {@link UserIdentity}.
  */
 @Entity
 @Table(name = "users")
@@ -21,18 +21,12 @@ public class UserAccount {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "entra_subject", nullable = false, unique = true, length = 150)
-    private String entraSubject;
+    /** Our own fixed ID for this account, used in session tokens. */
+    @Column(nullable = false, unique = true, length = 150)
+    private String subject;
 
     @Column(length = 200)
     private String email;
-
-    /** Set only for email and password accounts. */
-    @Column(name = "local_email", unique = true, length = 200)
-    private String localEmail;
-
-    @Column(name = "password_hash", length = 100)
-    private String passwordHash;
 
     @Column(name = "display_name", length = 200)
     private String displayName;

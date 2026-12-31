@@ -18,7 +18,6 @@ export class NavbarComponent {
 
   readonly account$ = this.authService.account$;
   readonly profile$ = this.authService.profile$;
-  readonly authNotice$ = this.authService.authNotice$;
 
   constructor(private authService: AuthService) {}
 
@@ -57,9 +56,5 @@ export class NavbarComponent {
   logout(): void {
     this.closeMobileMenu();
     this.authService.logout();
-  }
-
-  dismissNotice(): void {
-    this.authService.clearNotice();
   }
 }

@@ -1,6 +1,6 @@
 import { Routes } from '@angular/router';
 import { HomeComponent } from './features/home/home.component';
-import { adminGuard, authGuard } from './core/auth/auth.guard';
+import { adminGuard, authGuard, loginLink } from './core/auth/auth.guard';
 
 const t = (name: string) => `${name} - TechCounsel`;
 
@@ -13,7 +13,7 @@ export const routes: Routes = [
   { path: 'my-assessments', canActivate: [authGuard], title: t('My Resume Reports'),
     loadComponent: () => import('./features/resumes/my-assessments/my-assessments.component').then(m => m.MyAssessmentsComponent) },
 
-  { path: 'login', title: t('Log In'), loadComponent: () => import('./features/auth/login.component').then(m => m.LoginComponent) },
+  { path: 'login', canActivate: [loginLink], children: [] },
   { path: 'counselling', title: t('Request Counselling'), loadComponent: () => import('./features/info/counselling.component').then(m => m.CounsellingComponent) },
   { path: 'mentors', title: t('Mentors'), loadComponent: () => import('./features/info/mentors.component').then(m => m.MentorsComponent) },
   { path: 'guides', title: t('Career Guides'), loadComponent: () => import('./features/info/guides.component').then(m => m.GuidesComponent) },
