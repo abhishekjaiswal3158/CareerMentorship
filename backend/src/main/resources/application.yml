@@ -70,6 +70,12 @@ app:
         issuer-uri: ${KEYCLOAK_ISSUER_URI:}
         client-id: ${KEYCLOAK_CLIENT_ID:}
         client-secret: ${KEYCLOAK_CLIENT_SECRET:}
+  file-scan:
+    # Virus check for uploaded resumes. DEFENDER: Windows. CLAMAV: Linux servers. NONE: off.
+    provider: ${FILE_SCAN_PROVIDER:NONE}
+    defender-path: ${DEFENDER_PATH:C:/Program Files/Windows Defender/MpCmdRun.exe}
+    clamav-host: ${CLAMAV_HOST:localhost}
+    clamav-port: ${CLAMAV_PORT:3310}
   payments:
     # NONE: enrolling online is closed. TEST: pretend payments, never for the real site.
     provider: ${PAYMENT_PROVIDER:NONE}

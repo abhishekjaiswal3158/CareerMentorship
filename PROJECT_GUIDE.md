@@ -108,7 +108,7 @@ A step opens only when the step before it is complete. Each completed step adds 
   Admins can change these at any time.
 - **Counselling request form:** the person must agree to be contacted.
 - **Career guides:** four short articles.
-- **Chatbot:** answers questions about the programs.
+- **Chatbot:** answers questions, asks about experience, wanted role and goal, and suggests the right program.
 - **Privacy, Terms and Data Request pages.**
 
 ### For students
@@ -200,11 +200,12 @@ If the browser console says *"The given origin is not allowed for the given clie
 
 ## 8. How the resume check works
 
-1. The backend reads the text from the PDF or DOCX. A scanned image without text is refused with a helpful message.
-2. A built-in scorer gives points by fixed rules.
-3. The AI then gives a deeper review: a summary, strengths, gaps, missing keywords and better versions of resume lines.
-4. If the AI is off, busy or fails, the visitor still gets the built-in result, with a note saying so.
-5. The report is saved with a long random link.
+1. The backend checks that the file is safe: real PDF or DOCX, up to 10 MB, no virus, and no macros, scripts or attached files inside. A file that fails is not saved.
+2. It reads the text. A scanned image without text is refused with a helpful message.
+3. A built-in scorer gives points by fixed rules.
+4. The AI then gives a deeper review: a summary, strengths, gaps, missing keywords and better versions of resume lines.
+5. If the AI is off, busy or fails, the visitor still gets the built-in result, with a note saying so.
+6. The report is saved with a long random link.
 
 | What is scored | Points |
 |---|---|
@@ -244,9 +245,12 @@ To add a real company such as Razorpay, write one new class that implements `Pay
 1. When the backend starts, it reads `product-knowledge.pdf`, cuts it into small pieces and saves them in the database for searching by meaning.
 2. When someone asks a question, the backend finds the closest pieces and adds the current programs and prices.
 3. The AI is told to answer only from that information, and not to invent prices or promises.
-4. If the visitor wants a call and shares a phone number or email, the chatbot saves it as a lead for the team.
+4. When someone wants advice, it asks one short question at a time about their experience, the role they want and their goal. Then it suggests one program. Simple questions, such as a price, get a direct answer.
+5. If the visitor wants a call and shares a phone number or email, the chatbot saves a lead. The visitor's own messages are saved with it, so the team is prepared for the call.
 
-Chats are kept in memory for about 30 minutes and are not saved in the database.
+The chat box says that an outside AI service answers, and links to the privacy page. Chats are kept in memory for about 30 minutes. They are not saved in the database, except the messages that go with a lead.
+
+**Mistral's limit matters:** the key used during development allows only 2 calls a minute, shared by the chatbot and the resume check. Above that, the chatbot says it has trouble answering. Use a bigger Mistral plan before launch.
 
 ## 11. Website pages
 
@@ -404,6 +408,8 @@ They live in `backend/.env`, which is private and must never be committed. The m
 | `AUTH_ADMIN_EMAILS` | Emails of admins, separated by commas |
 | `FRONTEND_URL` | Website address |
 | `PAYMENT_PROVIDER`, `PAYMENT_WEBHOOK_SECRET` | `NONE` or `TEST`, and the key that signs payment messages |
+| `FILE_SCAN_PROVIDER` | Virus check for uploads: `DEFENDER` on Windows, `CLAMAV` on a Linux server, `NONE` to turn it off. If the scanner is on but does not answer, uploads are refused |
+| `CLAMAV_HOST`, `CLAMAV_PORT` | Only for `CLAMAV` |
 | `ANONYMOUS_RESUME_DAYS` | Delete resumes uploaded without login after this many days. `0` keeps them |
 | `KEYCLOAK_*` | Only if Keycloak is used later |
 
@@ -416,11 +422,12 @@ cd backend
 mvn test
 ```
 
-There are 53 backend tests and all of them pass. They cover:
+There are 60 backend tests and all of them pass. They cover:
 - Google login, including many fake or changed login notes
 - the redirect login for services such as Keycloak
 - admin pages refusing normal users
 - payments, enrollment, the five steps and premium access
+- the virus check and dangerous files
 - leads, private reports, the chatbot and the AI review
 
 The website was also tested in Chrome: login popup, checkout, dashboard, mentor and admin pages, phone sizes and accessibility. Those test scripts are kept on the developer's computer, not in this repository.
@@ -429,6 +436,7 @@ The website was also tested in Chrome: login popup, checkout, dashboard, mentor 
 
 - Passwords are never seen or stored. Google handles them.
 - Every private address is checked on the server, not only hidden on the page.
+- Uploaded resumes are checked for viruses, macros, scripts and hidden attachments before they are read or saved.
 - Resume reports use long random links, not numbers that can be guessed.
 - Public forms have limits, such as 25 resume checks from one address in 10 minutes.
 - Important admin actions are recorded.
@@ -444,6 +452,8 @@ The website was also tested in Chrome: login popup, checkout, dashboard, mentor 
 - [ ] Have a legal professional check the Privacy and Terms pages, which are drafts
 - [ ] Confirm that every number, success story and claim on the home page is true
 - [ ] Set `ANONYMOUS_RESUME_DAYS` to a sensible number of days
+- [ ] Choose a Mistral plan that allows more calls a minute
+- [ ] Install ClamAV if the server runs Linux, and set `FILE_SCAN_PROVIDER=CLAMAV`
 - [ ] Choose hosting with HTTPS, and create new secret keys for the live server
 - [ ] Set the live website address in the settings, in Google Cloud and in the allowed addresses (CORS) in `SecurityConfig.java`
 

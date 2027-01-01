@@ -357,7 +357,7 @@
         </div>
       </div>
 
-      <div class="chatbot-messages" #chatMessagesContainer>
+      <div class="chatbot-messages" #chatMessagesContainer tabindex="0" role="region" aria-label="Chat messages">
         <div *ngFor="let message of chatMessages" [class.user]="message.role === 'user'" [class.bot]="message.role === 'bot'" class="chat-bubble">{{ formatChatText(message.text) }}</div>
 
         <div *ngIf="isChatSending" class="chat-bubble bot typing-bubble" aria-live="polite" aria-label="Chatbot is typing">
@@ -367,12 +367,13 @@
             <i></i>
           </span>
         </div>
+
+        <div class="chatbot-suggestions" *ngIf="chatMessages.length <= 2">
+          <button type="button" (click)="sendSuggestedMessage('Which program should I choose?')">Which program should I choose?</button>
+          <button type="button" (click)="sendSuggestedMessage('How does the resume assessment work?')">How does the resume assessment work?</button>
+        </div>
       </div>
 
-      <div class="chatbot-suggestions" *ngIf="chatMessages.length <= 2">
-        <button type="button" (click)="sendSuggestedMessage('Which program should I choose?')">Which program should I choose?</button>
-        <button type="button" (click)="sendSuggestedMessage('How does the resume assessment work?')">How does the resume assessment work?</button>
-      </div>
 
       <div class="chatbot-input-row">
         <input
@@ -386,6 +387,8 @@
           {{ isChatSending ? '...' : 'Send' }}
         </button>
       </div>
+      <p class="chatbot-note">An outside AI service answers here. Please don't share private details like ID numbers.
+        <a routerLink="/privacy">How we use your data</a></p>
     </div>
   </div>
 </div>

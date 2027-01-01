@@ -1,6 +1,8 @@
 package com.ats.resumes.service;
 
 import com.ats.common.exception.UnreadableResumeException;
+import com.ats.resumes.safety.FileSafetyService;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
@@ -14,11 +16,14 @@ import java.io.InputStream;
 import java.util.Locale;
 
 @Service
+@RequiredArgsConstructor
 @Slf4j
 public class ResumeParserService {
 
     private static final long MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
     private static final int MIN_READABLE_TEXT_LENGTH = 50;
+
+    private final FileSafetyService fileSafety;
 
     public String extractText(MultipartFile file) {
         validateFile(file);
@@ -27,6 +32,7 @@ public class ResumeParserService {
         if (filename == null) {
             throw new IllegalArgumentException("File name must not be empty.");
         }
+        fileSafety.check(read(file), filename);
 
         String lowerName = filename.toLowerCase(Locale.ROOT);
         String text;
@@ -56,6 +62,14 @@ public class ResumeParserService {
         }
 
         return trimmed;
+    }
+
+    private static byte[] read(MultipartFile file) {
+        try {
+            return file.getBytes();
+        } catch (java.io.IOException ex) {
+            throw new IllegalArgumentException("Unable to read this file. Please try again.");
+        }
     }
 
     private void validateFile(MultipartFile file) {

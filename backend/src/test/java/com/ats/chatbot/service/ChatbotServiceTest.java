@@ -226,6 +226,32 @@ class ChatbotServiceTest {
         assertEquals("alex@example.com", leadRequest.getValue().getEmail());
     }
 
+    @Test
+    void respondToMessage_asksAboutThePersonAndSavesTheirAnswersWithTheLead() {
+        LeadService leadService = mock(LeadService.class);
+        when(leadService.createLead(any(LeadRequest.class))).thenReturn(mock(LeadResponse.class));
+        LlmClientService llmClientService = mock(LlmClientService.class);
+        ArgumentCaptor<String> rules = ArgumentCaptor.forClass(String.class);
+        when(llmClientService.generate(rules.capture(), anyString())).thenReturn(
+                Optional.of("{\"response\":{\"message\":\"Which role do you want next?\",\"lead_capture\":{\"action\":\"none\"}}}"),
+                Optional.of("{\"response\":{\"message\":\"Thanks\",\"lead_capture\":{\"action\":\"capture\"}}}"));
+        ChatbotService service = createService(llmClientService, leadService);
+        String sessionId = "profile-" + System.nanoTime();
+
+        service.respondToMessage(ChatMessageRequest.builder()
+                .message("I have 2 years in support, which program fits me?").sessionId(sessionId).build());
+        service.respondToMessage(ChatMessageRequest.builder()
+                .message("Java developer. Call me on 9876543210").sessionId(sessionId).build());
+
+        assertTrue(rules.getValue().contains("experience level") && rules.getValue().contains("career goal"));
+        ArgumentCaptor<LeadRequest> lead = ArgumentCaptor.forClass(LeadRequest.class);
+        verify(leadService).createLead(lead.capture());
+        assertTrue(lead.getValue().getMessage().contains("- I have 2 years in support"));
+        assertTrue(lead.getValue().getMessage().contains("- Java developer."));
+        assertFalse(lead.getValue().getMessage().contains("Which role do you want next?"), "only the visitor's words");
+        assertEquals("Software Engineer", lead.getValue().getTargetRole());
+    }
+
     private String getReply(String llmReply) {
         return createService(llmReply, mock(LeadService.class)).respondToMessage(ChatMessageRequest.builder()
                         .message("Which program should I choose?")
